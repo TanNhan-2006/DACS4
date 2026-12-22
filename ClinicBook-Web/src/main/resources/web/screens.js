@@ -56,17 +56,18 @@ const bulkShiftFields = [
 const appointmentFields = [
   by('specialtyId', 'Chuyên khoa', 'specialties', true),
   { ...by('doctorId', 'Bác sĩ', 'doctors', true), doctorFilter: true },
-  by('roomId', 'Phòng', 'rooms', true),
   must('date', 'Ngày khám', 'date'),
-  must('startTime', 'Bắt đầu', 'time'),
-  must('endTime', 'Kết thúc', 'time'),
+  f('roomId', 'Phòng', 'hidden', { required: true }),
+  f('startTime', 'Bắt đầu', 'hidden', { required: true }),
+  f('endTime', 'Kết thúc', 'hidden', { required: true }),
   { ...longText('reason', 'Lý do khám'), required: true }
 ];
+const relativeSelect = f('relativeId', 'Người được khám', 'select', { source: 'relatives', emptyLabel: 'Bản thân (mặc định)', wide: true });
 const walkInFields = [
   by('patientId', 'Bệnh nhân', 'patients', true),
   by('specialtyId', 'Chuyên khoa', 'specialties', true),
   { ...by('doctorId', 'Bác sĩ', 'doctors', true), doctorFilter: true },
-  by('roomId', 'Phòng khám', 'rooms', true),
+  f('roomId', 'Phòng khám (tùy chọn)', 'select', { source: 'rooms', emptyLabel: 'Tự động theo ca trực bác sĩ hôm nay' }),
   longText('reason', 'Triệu chứng / Lý do khám')
 ];
 const labTestFields = [
@@ -141,8 +142,11 @@ export const screens = {
     top: ctx => {
       const list = [];
       if (desk.includes(ctx.user.role)) {
+        const extra = staffDesk.includes(ctx.user.role)
+          ? [by('patientId', 'Bệnh nhân', 'patients', true)]
+          : [relativeSelect];
         list.push(edit('Đặt lịch mới', 'APPOINTMENT_CREATE',
-          [...(staffDesk.includes(ctx.user.role) ? [by('patientId', 'Bệnh nhân', 'patients', true)] : []), ...appointmentFields],
+          [...extra, ...appointmentFields],
           { date: ctx.filters.date || today() }));
       }
       if (staffDesk.includes(ctx.user.role)) {
@@ -151,26 +155,33 @@ export const screens = {
       return list;
     },
     actions: (row, ctx) => {
-      const result = [
-        detail('Chi tiết', [['Mã lịch', row.code], ['Lý do khám', row.reason], ['Chuyên khoa', row.specialty_name]]),
-        { label: 'Phiếu QR', qrAppointment: row }
-      ];
+      const result = [];
+      const activeAppt = !['CANCELLED', 'NO_SHOW'].includes(row.status);
+      if (activeAppt) result.push({ label: 'Phiếu QR', qrAppointment: row });
       const who = ctx.user.role;
-      if (['PATIENT', 'DOCTOR'].includes(who)) result.push({ label: 'Phiếu trước khám', intakeId: row.id });
+      if (activeAppt && ['PATIENT', 'DOCTOR'].includes(who)) result.push({ label: 'Phiếu trước khám', intakeId: row.id });
       const now = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'short', timeStyle: 'medium', hourCycle: 'h23' }).format(new Date()).replace(' ', 'T');
-      if (desk.includes(who) && ['PENDING', 'CONFIRMED'].includes(row.status) && row.appointment_date + 'T' + row.start_time > now) {
+      const isFuture = row.appointment_date + 'T' + row.start_time > now;
+      if (desk.includes(who) && ['PENDING', 'CONFIRMED'].includes(row.status) && isFuture) {
+        const reschedFields = who === 'PATIENT' ? [relativeSelect, ...appointmentFields] : appointmentFields;
         result.push(
-          edit('Đổi lịch', 'APPOINTMENT_RESCHEDULE', appointmentFields, { ...fromSlot(row), reason: row.reason, specialtyId: row.specialty_id }, appointmentId(row)),
+          edit('Đổi lịch', 'APPOINTMENT_RESCHEDULE', reschedFields,
+            { ...fromSlot(row), reason: row.reason, specialtyId: row.specialty_id, relativeId: row.relative_id || '' },
+            appointmentId(row)),
           confirm('Hủy lịch', 'APPOINTMENT_CANCEL', appointmentId(row), 'Hủy lịch khám này?', true)
         );
+      } else if (desk.includes(who) && row.status === 'CHECKED_IN') {
+        result.push(confirm('Hủy lịch', 'APPOINTMENT_CANCEL', appointmentId(row), 'Hủy lịch khám và hủy số thứ tự chờ hiện tại?', true));
+      } else if (staffDesk.includes(who) && ['PENDING', 'CONFIRMED'].includes(row.status)) {
+        result.push(confirm('Hủy lịch', 'APPOINTMENT_CANCEL', appointmentId(row), 'Hủy lịch khám này?', true));
       }
       if (staffDesk.includes(who) && row.status === 'PENDING' && row.appointment_date >= today()) {
         result.push(confirm('Xác nhận', 'APPOINTMENT_CONFIRM', appointmentId(row), 'Xác nhận lịch khám này?'));
       }
-      if (staffDesk.includes(who) && row.status === 'CONFIRMED' && row.appointment_date === today()) {
-        result.push(confirm('Check-in', 'QUEUE_CHECK_IN', { appointmentId: row.id }, 'Cấp số thứ tự cho bệnh nhân?'));
+      if (staffDesk.includes(who) && ['PENDING', 'CONFIRMED'].includes(row.status) && row.appointment_date === today()) {
+        result.push(confirm('Check-in', 'QUEUE_CHECK_IN', { appointmentId: row.id }, 'Check-in và cấp số thứ tự cho bệnh nhân?'));
       }
-      if (staffDesk.includes(who) && ['IN_PROGRESS', 'COMPLETED'].includes(row.status) && !row.invoice_id) {
+      if (staffDesk.includes(who) && row.status === 'COMPLETED' && !row.invoice_id) {
         result.push(confirm('Tạo hóa đơn', 'INVOICE_GENERATE', { appointmentId: row.id }, 'Tính viện phí và tạo hóa đơn cho lịch khám này?'));
       }
       if (row.invoice_id && desk.includes(who)) {
@@ -192,13 +203,28 @@ export const screens = {
     top: ctx => {
       const list = [{ label: 'Mở Bảng chờ TV', openTv: true }];
       if (ctx.user.role === 'DOCTOR') {
-        list.unshift(edit('Gọi bệnh nhân tiếp', 'QUEUE_CALL', [by('roomId', 'Phòng khám', 'rooms', true)], { roomId: ctx.filters.roomId }));
+        list.unshift(confirm('Gọi bệnh nhân tiếp', 'QUEUE_CALL', {}, 'Gọi bệnh nhân đang chờ tiếp theo vào phòng khám của bạn?'));
       }
       return list;
     },
-    actions: (row, ctx) => ctx.user.role === 'DOCTOR' && row.status === 'CALLED'
-      ? [confirm('Bắt đầu khám', 'VISIT_START', { ticketId: row.id }, 'Bắt đầu lượt khám cho bệnh nhân này?'),
-         confirm('Vắng mặt', 'QUEUE_SKIP', { ticketId: row.id }, 'Đánh dấu bệnh nhân vắng mặt?', true)] : []
+    actions: (row, ctx) => {
+      const out = [];
+      const who = ctx.user.role;
+      if (who === 'DOCTOR' && row.status === 'CALLED') {
+        out.push(
+          confirm('Bắt đầu khám', 'VISIT_START', { ticketId: row.id }, 'Bắt đầu lượt khám cho bệnh nhân này?'),
+          confirm('Đưa lại hàng đợi', 'QUEUE_REQUEUE', { ticketId: row.id }, 'Chuyển bệnh nhân xuống cuối hàng đợi để gọi lại sau?'),
+          confirm('Vắng mặt', 'QUEUE_SKIP', { ticketId: row.id }, 'Đánh dấu bệnh nhân vắng mặt?', true)
+        );
+      }
+      if (staffDesk.includes(who) && ['WAITING', 'CALLED'].includes(row.status)) {
+        out.push(confirm('Hủy chờ', 'QUEUE_CANCEL', { ticketId: row.id }, 'Hủy số thứ tự và hủy lịch khám do bệnh nhân rời đi?', true));
+      }
+      if (['DOCTOR', 'RECEPTIONIST', 'ADMIN'].includes(who) && row.status === 'SKIPPED') {
+        out.push(confirm('Gọi lại', 'QUEUE_REQUEUE', { ticketId: row.id }, 'Cấp lại số cuối hàng đợi cho bệnh nhân quay lại?'));
+      }
+      return out;
+    }
   },
   visits: {
     title: 'Lượt khám & Bệnh án', icon: 'stethoscope', group: 'work', roles: ['ADMIN', 'DOCTOR', 'PATIENT'],
@@ -218,9 +244,10 @@ export const screens = {
           ['Mã ICD-10', row.icd_code], ['Ngày tái khám', row.follow_up_date], ['Ghi chú', row.notes]
         ])
       ];
-      if (row.prescription_id || ctx.user.role === 'DOCTOR') {
+      if (row.prescription_id || (ctx.user.role === 'DOCTOR' && !['PAID', 'REFUNDED'].includes(row.invoice_status))) {
+        const canEdit = ctx.user.role === 'DOCTOR' && !['PAID', 'REFUNDED'].includes(row.invoice_status);
         actions.push({
-          label: ctx.user.role === 'DOCTOR' ? (row.prescription_id ? 'Sửa / In đơn thuốc' : 'Kê đơn thuốc') : 'Xem / In đơn thuốc',
+          label: canEdit ? (row.prescription_id ? 'Sửa / In đơn thuốc' : 'Kê đơn thuốc') : 'Xem / In đơn thuốc',
           prescriptionVisit: row
         });
       }
@@ -278,7 +305,8 @@ export const screens = {
           { ...longText('result', `Kết quả xét nghiệm (Tham chiếu: ${row.reference_range || 'Theo tiêu chuẩn'})`, 2000), required: true }
         ], {}, identified(row)));
       }
-      if ((isDoc && row.status === 'PENDING') || (isLab && own && row.status === 'PROCESSING')) {
+      if ((isDoc && row.status === 'PENDING') || (isLab && own && row.status === 'PROCESSING')
+          || (admin(ctx) && ['PENDING', 'PROCESSING'].includes(row.status))) {
         result.push(edit('Hủy yêu cầu', 'LAB_CANCEL', [{ ...longText('reason', 'Lý do hủy'), required: true }], {}, identified(row)));
       }
       return result;
@@ -304,7 +332,7 @@ export const screens = {
   },
   gemini: {
     title: 'Trợ lý AI', icon: 'sparkles', group: 'work', roles: ['PATIENT', 'DOCTOR', 'ADMIN'],
-    description: 'Chuẩn bị lời khai triệu chứng trước buổi khám và trải nghiệm Gemini với ca giả lập.'
+    description: 'Hỏi đáp trực tiếp với Trợ lý AI phòng khám về bác sĩ, chuyên khoa, giá khám, xét nghiệm và gợi ý chuyên khoa.'
   },
   patients: {
     title: 'Bệnh nhân', icon: 'users', group: 'manage', roles: desk,
@@ -367,7 +395,7 @@ export const screens = {
     description: 'Phân công ca làm theo bác sĩ, phòng và tạo ca hàng loạt theo tuần.',
     action: 'SCHEDULE_LIST',
     filters: ctx => [date, ...(ctx.user.role === 'DOCTOR' ? [] : [doctor])],
-    initial: () => ({ date: today() }),
+    initial: () => ({}),
     columns: [col('doctor_name', 'Bác sĩ'), col('work_date', 'Ngày', 'date'), ...slot, col('room_name', 'Phòng'), active],
     top: ctx => admin(ctx) ? [
       edit('Thêm ca làm', 'SCHEDULE_SAVE', shiftFields, { date: ctx.filters.date || today(), startTime: '08:00', endTime: '12:00' }),
@@ -460,6 +488,12 @@ export const screens = {
         { settingKey: row.setting_key }
       )
     ]
+  },
+  monitor: {
+    title: 'Giám sát Server', icon: 'server', group: 'manage', roles: ['ADMIN'],
+    description: 'Theo dõi kết nối Client–Server TCP/HTTP, lưu lượng thời gian thực, nhật ký gói tin và ngắt phiên từ xa.',
+    action: 'SERVER_MONITOR',
+    columns: []
   },
   audit: {
     title: 'Nhật ký hoạt động', icon: 'history', group: 'manage', roles: ['ADMIN'],

@@ -46,20 +46,18 @@ const button = (text, fn, cls) => {
   return el;
 };
 const money = v => Number(v || 0).toLocaleString('vi-VN') + 'đ';
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 const portal = $('#portal'), tvDisplay = $('#tv-display'), login = $('#login'), workspace = $('#workspace');
 const dialog = $('#editor'), editor = $('#editor-form');
 const intakeDialog = $('#intake-dialog'), intakeForm = $('#intake-form');
 const richDialog = $('#rich-dialog'), richBody = $('#rich-body'), richTitle = $('#rich-title');
-const geminiPage = $('#gemini-page'), geminiSample = $('#gemini-sample'), geminiRun = $('#gemini-run');
-const geminiResult = $('#gemini-result'), geminiRetry = $('#gemini-retry');
-const precheckForm = $('#precheck-form'), precheckReview = $('#precheck-review');
-const precheckAppointment = $('#precheck-appointment'), precheckSave = $('#precheck-save');
+const geminiPage = $('#gemini-page');
 
 let user = null, selected = '', filters = {}, lookups = {}, revision = -1, loadSequence = 0;
 let dialogAction = null, polling = false, refreshing = false, refreshTarget = false;
-let intakeSession = null, geminiSession = null, precheckDraft = null, precheckLoad = 0;
-let currentPageNum = 1, lastStatsResult = null, pendingBookPrefill = null;
+let intakeSession = null;
+let currentPageNum = 1, lastStatsResult = null, pendingBookPrefill = null, monitorLogQuery = '';
 let floatingChat = null, inlineChat = null, networkInfoCache = null;
 const PAGE_SIZE = 15;
 
@@ -151,12 +149,9 @@ function showLogin(reason = '', openRegister = false, isInfo = false) {
   if (dialog.open) dialog.close();
   if (intakeDialog.open) intakeDialog.close();
   if (richDialog.open) richDialog.close();
-  geminiSession = null;
-  precheckForm.reset();
-  precheckForm.elements.symptoms.setCustomValidity('');
-  resetPrecheckPreview();
   hideAllRoots();
   login.hidden = false;
+  $('#ai-widget-root').hidden = false;
   showRegistration(openRegister);
   $('#login-info').textContent = isInfo ? reason : '';
   $('#login-info').hidden = !(isInfo && reason);
@@ -213,7 +208,6 @@ async function activate(account) {
   revision = -1;
   $('#display-name').textContent = account.displayName;
   $('#role-name').textContent = roleLabels[account.role] || account.role;
-  $('#precheck').hidden = account.role !== 'PATIENT';
   $('#avatar').textContent = account.displayName.trim().split(/\s+/).slice(-1)[0].slice(0, 1).toUpperCase();
   $('#top-date').textContent = new Intl.DateTimeFormat('vi-VN', { timeZone: 'Asia/Ho_Chi_Minh', dateStyle: 'full' }).format(new Date());
   $('#notif-icon').replaceChildren(iconSvg('bell', 17));
@@ -452,12 +446,11 @@ function openPage(key, query = {}) {
   $('#page-description').textContent = view.description;
   $('#page-actions').replaceChildren();
   $('#page-filters').replaceChildren();
-  geminiSession = null;
   geminiPage.hidden = key !== 'gemini';
   $('#page-content').hidden = key === 'gemini';
+  $('#ai-widget-root').hidden = key === 'gemini';
   setNavigation(false);
   message('');
-  if (key === 'gemini' && precheckDraft) loadPrecheckAppointments(precheckDraft);
   render(true);
 }
 
@@ -495,10 +488,6 @@ async function render(showLoading = false) {
       inlineChat.syncFromStorage();
       inlineChat.refreshStatus();
     }
-    if (!geminiSession) {
-      loadSequence++;
-      await openGeminiDemo();
-    }
     return;
   }
   const seq = ++loadSequence;
@@ -520,6 +509,11 @@ async function render(showLoading = false) {
       filterHost.replaceChildren(filterForm(defs, ctx.filters));
     }
     const wrapper = document.createDocumentFragment();
+    if (view.action === 'SERVER_MONITOR') {
+      wrapper.append(renderServerMonitor(result));
+      page.replaceChildren(wrapper);
+      return;
+    }
     if (view.action === 'STATISTICS') {
       lastStatsResult = result;
       if (!networkInfoCache) {
@@ -531,6 +525,16 @@ async function render(showLoading = false) {
       const tip = node('div', undefined, 'alert-banner info');
       tip.innerHTML = `<div><strong>🔑 Hướng dẫn bật Chat AI tự trả lời thật:</strong> Bấm <em>Nhập / Đổi khóa</em> ở dòng <code>gemini_api_key</code> (khóa Google AI Studio bắt đầu bằng <code>AIza...</code> hoặc <code>AQ...</code> lấy tại <strong>aistudio.google.com/apikey</strong>, model khuyến nghị <code>gemini-3.5-flash-lite</code>) hoặc <code>openai_api_key</code> (<code>sk-...</code>). Lưu xong có hiệu lực ngay lập tức, không cần khởi động lại máy chủ!</div>`;
       wrapper.append(tip);
+    }
+    if (user.role === 'ADMIN' && ['queue', 'visits', 'lab'].includes(selected)) {
+      const roleTip = node('div', undefined, 'alert-banner info');
+      const hintText = selected === 'queue'
+        ? 'Quy trình chuẩn: Lễ tân / Admin Check-in cấp số và có thể Hủy chờ / Gọi lại khi bệnh nhân bận. Tài khoản Bác sĩ (VD: doctor1) sẽ bấm Gọi bệnh nhân tiếp & Bắt đầu khám.'
+        : selected === 'visits'
+          ? 'Quy trình chuẩn: Bác sĩ phụ trách ghi Nội dung khám, Chẩn đoán ICD-10, Kê đơn thuốc và Hoàn thành khám. Admin có quyền giám sát toàn bộ bệnh án & bệnh sử.'
+          : 'Quy trình chuẩn: Bác sĩ chỉ định xét nghiệm, Kỹ thuật viên (lab1) tiếp nhận và trả kết quả. Admin có thể hủy phiếu bị treo nếu có sự cố.';
+      roleTip.textContent = hintText;
+      wrapper.append(roleTip);
     }
     const allRows = Array.isArray(result) ? result : (result.days || []);
     wrapper.append(table(view, allRows, ctx));
@@ -668,21 +672,21 @@ function stats(result) {
   const lowMeds = result.lowStockMedicines || [];
   if (lowMeds.length) {
     const warn = node('div', undefined, 'alert-banner warning');
-    const names = lowMeds.map(m => `${m.name} (còn ${m.stock_qty} ${m.unit})`).join(', ');
+    const names = lowMeds.map(m => `${esc(m.name)} (còn ${Number(m.stock_qty)} ${esc(m.unit)})`).join(', ');
     warn.innerHTML = `<div><strong>⚠️ Cảnh báo tồn kho thấp:</strong> ${names}</div>`;
     warn.append(button('Mở Kho thuốc', () => openPage('medicines')));
     root.append(warn);
   }
   if (Number(totals.pending_reset_count || 0) > 0) {
     const reqBanner = node('div', undefined, 'alert-banner warning');
-    reqBanner.innerHTML = `<div><strong>🔐 Có ${totals.pending_reset_count} yêu cầu quên mật khẩu đang chờ Admin xử lý.</strong></div>`;
+    reqBanner.innerHTML = `<div><strong>🔐 Có ${Number(totals.pending_reset_count)} yêu cầu quên mật khẩu đang chờ Admin xử lý.</strong></div>`;
     reqBanner.append(button('Xem yêu cầu', () => openPage('reset_requests')));
     root.append(reqBanner);
   }
   if (networkInfoCache) {
     const netBar = node('div', undefined, 'alert-banner info');
-    const lanList = (networkInfoCache.lanUrls || []).map(u => `<span class="network-pill">${u}</span>`).join('');
-    netBar.innerHTML = `<div><strong>🌐 Địa chỉ truy cập Mạng LAN / Client–Server</strong> (TCP Socket: <code>${networkInfoCache.tcpEndpoint}</code> · Phiên đang mở: <strong>${networkInfoCache.activeSessions}</strong>)<div class="network-urls"><span class="network-pill">${networkInfoCache.localUrl}</span>${lanList}</div></div>`;
+    const lanList = (networkInfoCache.lanUrls || []).map(u => `<span class="network-pill">${esc(u)}</span>`).join('');
+    netBar.innerHTML = `<div><strong>🌐 Địa chỉ truy cập Mạng LAN / Client–Server</strong> (TCP Socket: <code>${esc(networkInfoCache.tcpEndpoint)}</code> · Phiên đang mở: <strong>${Number(networkInfoCache.activeSessions || 0)}</strong>)<div class="network-urls"><span class="network-pill">${esc(networkInfoCache.localUrl)}</span>${lanList}</div></div>`;
     root.append(netBar);
   }
 
@@ -747,6 +751,227 @@ function stats(result) {
   return root;
 }
 
+function formatUptimeSec(sec) {
+  const s = Math.max(0, Number(sec || 0));
+  const h = String(Math.floor(s / 3600)).padStart(2, '0');
+  const m = String(Math.floor((s % 3600) / 60)).padStart(2, '0');
+  const r = String(s % 60).padStart(2, '0');
+  return `${h}:${m}:${r}`;
+}
+
+function renderServerMonitor(data) {
+  const root = node('div');
+
+  // 1. Live Status & Server Control Bar
+  const statusBar = node('section', undefined, 'panel monitor-status-bar');
+  const meta = node('div', undefined, 'monitor-status-meta');
+  const stBadge = node('span', data.paused ? 'Tạm chặn yêu cầu' : 'Đang hoạt động', 'badge');
+  stBadge.dataset.tone = data.paused ? 'warning' : 'success';
+  const modePill = node('span', data.mode === 'tcp' ? '2-Machine TCP Server' : 'All-in-One (TCP + Web)', 'network-pill');
+  const dbBadge = node('span', data.dbOk ? `MySQL OK (${data.dbLatencyMs} ms)` : 'MySQL Mất kết nối', 'badge');
+  dbBadge.dataset.tone = data.dbOk ? 'success' : 'danger';
+  const upText = node('span', `Uptime: ${formatUptimeSec(data.uptimeSeconds)} · TCP: ${data.tcpEndpoint}`, 'monitor-mono');
+  meta.append(stBadge, modePill, dbBadge, upText);
+
+  const actions = node('div', undefined, 'monitor-actions');
+  actions.append(
+    button('Làm mới + Ping DB', async () => {
+      try {
+        const fresh = await request('SERVER_MONITOR', { pingDb: true });
+        if (selected === 'monitor') $('#page-content').replaceChildren(renderServerMonitor(fresh));
+      } catch (e) { toast(e.message, true); }
+    }, 'primary'),
+    button(data.paused ? 'Mở lại nhận lệnh' : 'Tạm dừng bảo trì', async () => {
+      try {
+        const r = await request('SERVER_TOGGLE_PAUSE');
+        toast(r.paused ? 'Đã tạm chặn yêu cầu mới (Admin vẫn thao tác bình thường).' : 'Đã mở lại máy chủ bình thường.');
+        await render(false);
+      } catch (e) { toast(e.message, true); }
+    }, data.paused ? 'primary' : 'danger'),
+    button('Xóa log', async () => {
+      try {
+        await request('SERVER_CLEAR_LOGS');
+        toast('Đã xóa nhật ký bộ nhớ Server.');
+        await render(false);
+      } catch (e) { toast(e.message, true); }
+    })
+  );
+  statusBar.append(meta, actions);
+  root.append(statusBar);
+
+  // LAN URLs Callout
+  const lanList = (data.lanUrls || []).map(u => `<span class="network-pill">${esc(u)}</span>`).join('');
+  const netInfo = node('div', undefined, 'alert-banner info');
+  netInfo.innerHTML = `<div><strong>🌐 Kết nối Client–Server Mạng LAN</strong> (Cổng TCP: <code>${esc(data.tcpEndpoint)}</code> · Cao điểm: <strong>${Number(data.peakConnections || 0)}</strong> kết nối)<div class="network-urls">${data.localUrl ? `<span class="network-pill">${esc(data.localUrl)}</span>` : ''}${lanList || '<span class="network-pill">Chế độ tách 2 máy — Web Client kết nối qua TCP</span>'}</div></div>`;
+  root.append(netInfo);
+
+  // 2. KPI Cards
+  const kpiWrap = node('div', undefined, 'kpi-grid');
+  const kpis = [
+    ['Kết nối TCP / User online', `${data.activePeers || 0} / ${data.authenticatedPeers || 0}`, 'Phiên mở theo thời gian thực'],
+    ['Tổng Request đã xử lý', String(data.totalRequests || 0), `Thành công: ${data.successRequests || 0} · Lỗi: ${data.errorRequests || 0}`],
+    ['Tỉ lệ thành công', `${data.successRate ?? 100}%`, 'Hiệu suất đáp ứng hệ thống'],
+    ['Độ trễ trung bình', `${data.avgLatencyMs || 0} ms`, `Ping MySQL: ${data.dbLatencyMs ?? '—'} ms`]
+  ];
+  for (const [label, val, sub] of kpis) {
+    const card = node('div', undefined, 'panel kpi-card');
+    card.append(node('span', label, 'kpi-label'), node('strong', val, 'kpi-value'), node('small', sub, 'kpi-sub'));
+    kpiWrap.append(card);
+  }
+  root.append(kpiWrap);
+
+  // 3. Split: Connected Peers (Left) + Live SVG Traffic Chart (Right)
+  const split = node('div', undefined, 'monitor-split');
+
+  // Peers Card
+  const peerCard = node('section', undefined, 'panel monitor-card');
+  const peerHead = node('div', undefined, 'monitor-card-head');
+  const peers = data.peers || [];
+  peerHead.append(node('h2', `Client & Phiên đang online (${peers.length})`));
+  peerCard.append(peerHead);
+  if (peers.length) {
+    const wrap = node('div', undefined, 'table-wrap');
+    const t = node('table', undefined, 'mobile-cards');
+    const trHead = t.createTHead().insertRow();
+    for (const h of ['ID', 'IP nguồn', 'Tài khoản', 'Vai trò', 'Lệnh gần nhất', 'Số lệnh', 'Thao tác']) trHead.append(node('th', h));
+    const tb = t.createTBody();
+    for (const p of peers) {
+      const tr = tb.insertRow();
+      const cells = [
+        ['ID', `#${p.peerId}`],
+        ['IP nguồn', p.clientIp],
+        ['Tài khoản', p.username],
+        ['Vai trò', roleLabels[p.role] || p.role],
+        ['Lệnh gần nhất', p.lastAction],
+        ['Số lệnh', String(p.requestCount || 0)]
+      ];
+      for (const [lbl, val] of cells) {
+        const td = tr.insertCell();
+        td.dataset.label = lbl;
+        td.textContent = val;
+        if (lbl === 'IP nguồn' || lbl === 'Lệnh gần nhất') td.className = 'monitor-mono';
+      }
+      const actTd = tr.insertCell();
+      actTd.dataset.label = 'Thao tác';
+      if (p.isSelf) {
+        const selfB = node('span', 'Phiên hiện tại', 'badge');
+        selfB.dataset.tone = 'success';
+        actTd.append(selfB);
+      } else {
+        actTd.append(button('Ngắt phiên', async () => {
+          try {
+            await request('SERVER_KICK', { peerId: p.peerId });
+            toast(`Đã ngắt kết nối phiên #${p.peerId} (${p.username}).`);
+            await render(false);
+          } catch (e) { toast(e.message, true); }
+        }, 'danger'));
+      }
+    }
+    wrap.append(t);
+    peerCard.append(wrap);
+  } else {
+    peerCard.append(node('p', 'Chưa có phiên nào kết nối.', 'empty'));
+  }
+
+  // Live SVG Traffic Chart Card (Gói 3)
+  const chartCard = node('section', undefined, 'panel monitor-card');
+  const chartHead = node('div', undefined, 'monitor-card-head');
+  chartHead.append(node('h2', 'Biểu đồ lưu lượng (12 mốc × 10 giây)'));
+  chartCard.append(chartHead);
+  const series = data.traffic || [];
+  const W = 440, H = 200, padL = 30, padB = 30, padT = 18;
+  const peak = Math.max(4, ...series.map(b => Number(b.total || 0)));
+  const plotW = W - padL - 10, plotH = H - padB - padT;
+  const step = series.length ? plotW / series.length : plotW;
+  const barW = Math.min(24, Math.max(8, step * 0.54));
+  let svg = `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ lưu lượng Request thời gian thực">`;
+  for (let g = 0; g <= 4; g++) {
+    const y = padT + plotH * (1 - g / 4);
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - 8}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+    svg += `<text x="${padL - 5}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${Math.round(peak * g / 4)}</text>`;
+  }
+  series.forEach((b, idx) => {
+    const okC = Number(b.ok || 0), errC = Number(b.err || 0), tot = okC + errC;
+    const cx = padL + step * idx + step / 2;
+    const hOk = (okC / peak) * plotH;
+    const hErr = (errC / peak) * plotH;
+    if (okC > 0) svg += `<rect x="${cx - barW / 2}" y="${padT + plotH - hOk}" width="${barW}" height="${Math.max(3, hOk)}" rx="4" fill="var(--accent)"><title>${b.label}: ${okC} OK</title></rect>`;
+    if (errC > 0) svg += `<rect x="${cx - barW / 2}" y="${padT + plotH - hOk - hErr}" width="${barW}" height="${Math.max(3, hErr)}" rx="4" fill="#c94446"><title>${b.label}: ${errC} lỗi</title></rect>`;
+    if (tot > 0) svg += `<text x="${cx}" y="${padT + plotH - hOk - hErr - 4}" text-anchor="middle" font-size="10" fill="var(--ink)">${tot}</text>`;
+    if (idx % 3 === 0 || idx === series.length - 1) {
+      svg += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="var(--muted)">${esc(String(b.label || '').slice(3, 8))}</text>`;
+    }
+  });
+  svg += '</svg>';
+  const chartHost = node('div');
+  chartHost.innerHTML = svg;
+  chartCard.append(chartHost);
+
+  split.append(peerCard, chartCard);
+  root.append(split);
+
+  // 4. Live Request Logs Card
+  const logCard = node('section', undefined, 'panel monitor-card');
+  const logHead = node('div', undefined, 'monitor-card-head');
+  const logs = data.logs || [];
+  logHead.append(node('h2', `Nhật ký gói tin TCP / API thời gian thực (${logs.length})`));
+  const searchInput = node('input', undefined, 'monitor-filter-input');
+  searchInput.type = 'search';
+  searchInput.id = 'monitor-log-filter';
+  searchInput.placeholder = 'Lọc theo IP, tài khoản, action…';
+  searchInput.value = monitorLogQuery;
+  logHead.append(searchInput);
+  logCard.append(logHead);
+
+  const logBodyWrap = node('div', undefined, 'table-wrap');
+  const renderLogRows = () => {
+    const q = monitorLogQuery.trim().toLowerCase();
+    const filtered = q ? logs.filter(l => `${l.clientIp} ${l.username} ${l.role} ${l.action} ${l.code} ${l.detail}`.toLowerCase().includes(q)) : logs;
+    if (!filtered.length) {
+      logBodyWrap.replaceChildren(node('p', 'Chưa có gói tin phù hợp bộ lọc.', 'empty'));
+      return;
+    }
+    const t = node('table', undefined, 'mobile-cards');
+    const trH = t.createTHead().insertRow();
+    for (const h of ['Thời gian', 'IP nguồn', 'Tài khoản', 'Action', 'Kết quả', 'ms', 'Chi tiết']) trH.append(node('th', h));
+    const tb = t.createTBody();
+    for (const l of filtered.slice(0, 60)) {
+      const tr = tb.insertRow();
+      const cells = [
+        ['Thời gian', l.time],
+        ['IP nguồn', l.clientIp],
+        ['Tài khoản', `${l.username} (${roleLabels[l.role] || l.role})`],
+        ['Action', l.action],
+        ['Kết quả', l.success ? 'OK' : l.code],
+        ['ms', `${l.durationMs} ms`],
+        ['Chi tiết', l.detail || '—']
+      ];
+      for (const [lbl, val] of cells) {
+        const td = tr.insertCell();
+        td.dataset.label = lbl;
+        if (lbl === 'Kết quả') {
+          const b = node('span', val, 'badge');
+          b.dataset.tone = l.success ? 'success' : 'danger';
+          td.append(b);
+        } else {
+          td.textContent = val;
+          if (lbl === 'IP nguồn' || lbl === 'Action' || lbl === 'Thời gian') td.className = 'monitor-mono';
+        }
+      }
+    }
+    logBodyWrap.replaceChildren(t);
+  };
+  searchInput.addEventListener('input', () => {
+    monitorLogQuery = searchInput.value;
+    renderLogRows();
+  });
+  renderLogRows();
+  logCard.append(logBodyWrap);
+  root.append(logCard);
+
+  return root;
+}
+
 function exportDashboardCsv() {
   if (!lastStatsResult?.days?.length) { toast('Không có dữ liệu để xuất CSV.', true); return; }
   const headers = ['Ngay', 'Tong_Lich', 'Cho_XN', 'Da_XN', 'Da_Huy', 'Lich_Hoan_Thanh', 'Luot_Kham', 'Xet_Nghiem', 'Doanh_Thu_VND'];
@@ -779,25 +1004,26 @@ function makeAction(spec, primary = false) {
 function openQrTicket(row) {
   richTitle.textContent = 'Phiếu khám điện tử (QR Check-in)';
   const qrPayload = `CLINICBOOK|${row.code}|${row.appointment_date}|${row.start_time}`;
+  const patientLabel = esc(row.patient_name);
   richBody.innerHTML = `
     <div class="doc-sheet">
       <div class="doc-sheet-head">
         <div>
-          <h3>${lookups.settings?.clinic_name || 'Phòng khám Đa khoa ClinicBook'}</h3>
-          <small>${lookups.settings?.clinic_address || ''}</small>
+          <h3>${esc(lookups.settings?.clinic_name || 'Phòng khám Đa khoa ClinicBook')}</h3>
+          <small>${esc(lookups.settings?.clinic_address || '')}</small>
         </div>
-        <span class="badge" data-tone="success">${statusLabels[row.status] || row.status}</span>
+        <span class="badge" data-tone="success">${esc(statusLabels[row.status] || row.status)}</span>
       </div>
       <div class="qr-ticket-box">
-        <div class="qr-frame">${makeQrSvg(qrPayload, 168)}<small>${row.code}</small></div>
+        <div class="qr-frame">${makeQrSvg(qrPayload, 168)}<small>${esc(row.code)}</small></div>
         <div class="doc-sheet-grid">
-          <div><small>Bệnh nhân</small><br><strong>${row.patient_name}</strong></div>
-          <div><small>Chuyên khoa</small><br><strong>${row.specialty_name}</strong></div>
-          <div><small>Bác sĩ phụ trách</small><br><strong>${row.doctor_name}</strong></div>
-          <div><small>Phòng khám</small><br><strong>${row.room_name}</strong></div>
-          <div><small>Ngày khám</small><br><strong>${format(row.appointment_date, 'date')}</strong></div>
-          <div><small>Khung giờ</small><br><strong>${format(row.start_time, 'time')} – ${format(row.end_time, 'time')}</strong></div>
-          <div class="wide"><small>Lý do khám</small><br>${row.reason || '—'}</div>
+          <div><small>Bệnh nhân</small><br><strong>${patientLabel}</strong></div>
+          <div><small>Chuyên khoa</small><br><strong>${esc(row.specialty_name)}</strong></div>
+          <div><small>Bác sĩ phụ trách</small><br><strong>${esc(row.doctor_name)}</strong></div>
+          <div><small>Phòng khám</small><br><strong>${esc(row.room_name)}</strong></div>
+          <div><small>Ngày khám</small><br><strong>${esc(format(row.appointment_date, 'date'))}</strong></div>
+          <div><small>Khung giờ</small><br><strong>${esc(format(row.start_time, 'time'))} – ${esc(format(row.end_time, 'time'))}</strong></div>
+          <div class="wide"><small>Lý do khám</small><br>${esc(row.reason || '—')}</div>
         </div>
       </div>
     </div>
@@ -825,31 +1051,31 @@ async function openInvoiceModal(invoiceId) {
     const qrUrl = `https://img.vietqr.io/image/${bankCode}-${bankAcc}-compact2.png?amount=${inv.total_amount}&addInfo=${addInfo}&accountName=${encodeURIComponent(bankOwner)}`;
     const fallbackQr = makeQrSvg(`VIETQR|${bankCode}|${bankAcc}|${inv.total_amount}|${inv.code}`, 176);
 
-    const labRows = (data.labs || []).map(l => `<tr><td>Xét nghiệm: ${l.name}</td><td>1</td><td>${money(l.price)}</td></tr>`).join('');
-    const medRows = (data.medicines || []).map(m => `<tr><td>Thuốc: ${m.name} (${m.unit})</td><td>${m.quantity}</td><td>${money(m.subtotal)}</td></tr>`).join('');
+    const labRows = (data.labs || []).map(l => `<tr><td>Xét nghiệm: ${esc(l.name)}</td><td>1</td><td>${money(l.price)}</td></tr>`).join('');
+    const medRows = (data.medicines || []).map(m => `<tr><td>Thuốc: ${esc(m.name)} (${esc(m.unit)})</td><td>${Number(m.quantity)}</td><td>${money(m.subtotal)}</td></tr>`).join('');
 
     richBody.innerHTML = `
       <div class="doc-sheet">
         <div class="doc-sheet-head">
           <div>
-            <h3>${cl.clinic_name || 'Phòng khám Đa khoa ClinicBook'}</h3>
-            <small>${cl.clinic_address || ''} · Hotline: ${cl.clinic_phone || ''}</small>
+            <h3>${esc(cl.clinic_name || 'Phòng khám Đa khoa ClinicBook')}</h3>
+            <small>${esc(cl.clinic_address || '')} · Hotline: ${esc(cl.clinic_phone || '')}</small>
           </div>
           <div style="text-align:right">
-            <strong>HÓA ĐƠN ${inv.code}</strong><br>
-            <span class="badge" data-tone="${inv.status === 'PAID' ? 'success' : inv.status === 'UNPAID' ? 'warning' : 'danger'}">${statusLabels[inv.status]}</span>
+            <strong>HÓA ĐƠN ${esc(inv.code)}</strong><br>
+            <span class="badge" data-tone="${inv.status === 'PAID' ? 'success' : inv.status === 'UNPAID' ? 'warning' : 'danger'}">${esc(statusLabels[inv.status])}</span>
           </div>
         </div>
         <div class="doc-sheet-grid">
-          <div><small>Bệnh nhân</small><br><strong>${inv.patient_name} (${inv.patient_code})</strong></div>
-          <div><small>Mã lịch khám</small><br><strong>${inv.appointment_code} (${format(inv.appointment_date, 'date')})</strong></div>
-          <div><small>Bác sĩ khám</small><br><strong>${inv.doctor_degree || ''} ${inv.doctor_name}</strong></div>
-          <div><small>Phương thức</small><br><strong>${paymentLabels[inv.payment_method] || inv.payment_method}</strong></div>
+          <div><small>Bệnh nhân</small><br><strong>${esc(inv.patient_name)} (${esc(inv.patient_code)})</strong></div>
+          <div><small>Mã lịch khám</small><br><strong>${esc(inv.appointment_code)} (${esc(format(inv.appointment_date, 'date'))})</strong></div>
+          <div><small>Bác sĩ khám</small><br><strong>${esc(inv.doctor_degree || '')} ${esc(inv.doctor_name)}</strong></div>
+          <div><small>Phương thức</small><br><strong>${esc(paymentLabels[inv.payment_method] || inv.payment_method)}</strong></div>
         </div>
         <table>
           <thead><tr><th>Hạng mục dịch vụ</th><th>SL</th><th>Thành tiền</th></tr></thead>
           <tbody>
-            <tr><td>Phí khám chuyên khoa (${inv.specialty_name})</td><td>1</td><td>${money(inv.consultation_fee)}</td></tr>
+            <tr><td>Phí khám chuyên khoa (${esc(inv.specialty_name)})</td><td>1</td><td>${money(inv.consultation_fee)}</td></tr>
             ${labRows}${medRows}
             <tr><td colspan="2"><strong>TỔNG CỘNG THANH TOÁN</strong></td><td><strong>${money(inv.total_amount)}</strong></td></tr>
           </tbody>
@@ -860,11 +1086,11 @@ async function openInvoiceModal(invoiceId) {
             <div>
               <strong>Quét mã VietQR để chuyển khoản nhanh</strong>
               <p style="margin:.4rem 0;font-size:.88rem;color:var(--muted)">
-                Ngân hàng: <strong>${bankCode}</strong><br>
-                Số tài khoản: <strong>${bankAcc}</strong><br>
-                Chủ tài khoản: <strong>${bankOwner}</strong><br>
+                Ngân hàng: <strong>${esc(bankCode)}</strong><br>
+                Số tài khoản: <strong>${esc(bankAcc)}</strong><br>
+                Chủ tài khoản: <strong>${esc(bankOwner)}</strong><br>
                 Số tiền: <strong>${money(inv.total_amount)}</strong><br>
-                Nội dung CK: <strong>TT ${inv.code} ${inv.patient_code}</strong>
+                Nội dung CK: <strong>TT ${esc(inv.code)} ${esc(inv.patient_code)}</strong>
               </p>
               ${canPay ? `
                 <form id="pay-invoice-form" class="form-grid no-print" style="margin-top:.7rem">
@@ -878,7 +1104,7 @@ async function openInvoiceModal(invoiceId) {
                   <div class="wide"><button type="submit" class="primary">Xác nhận đã thu tiền</button></div>
                 </form>` : ''}
             </div>
-          </div>` : `<p style="margin-top:.8rem;font-size:.88rem;color:var(--muted)">Thanh toán lúc: ${format(inv.paid_at, 'datetime')} · Ghi chú: ${inv.notes || '—'}</p>`}
+          </div>` : `<p style="margin-top:.8rem;font-size:.88rem;color:var(--muted)">Thanh toán lúc: ${esc(format(inv.paid_at, 'datetime'))} · Ghi chú: ${esc(inv.notes || '—')}</p>`}
       </div>
       <div class="dialog-actions no-print">
         <button type="button" id="inv-print">In hóa đơn</button>
@@ -915,31 +1141,33 @@ async function openPrescriptionModal(visitRow) {
     if (user.role === 'DOCTOR' && !lookups.medicines) await getLookups();
     const data = await request('PRESCRIPTION_GET', { visitId: visitRow.id });
     const v = data.visit, cl = data.clinic || {}, items = data.items || [];
-    const isDoc = user.role === 'DOCTOR';
+    const invoiceLocked = ['PAID', 'REFUNDED'].includes(visitRow.invoice_status);
+    const isDoc = user.role === 'DOCTOR' && !invoiceLocked;
 
     const renderViewSheet = () => {
       const rowsHtml = items.length
-        ? items.map((it, idx) => `<tr><td>${idx + 1}</td><td><strong>${it.medicine_name}</strong><br><small>${it.dosage}</small></td><td>${it.quantity} ${it.unit}</td><td>${money(it.quantity * it.unit_price)}</td></tr>`).join('')
+        ? items.map((it, idx) => `<tr><td>${idx + 1}</td><td><strong>${esc(it.medicine_name)}</strong><br><small>${esc(it.dosage)}</small></td><td>${Number(it.quantity)} ${esc(it.unit)}</td><td>${money(it.quantity * it.unit_price)}</td></tr>`).join('')
         : '<tr><td colspan="4">Chưa có thuốc nào trong đơn.</td></tr>';
       return `
         <div class="doc-sheet">
           <div class="doc-sheet-head">
-            <div><h3>${cl.clinic_name || 'Phòng khám Đa khoa ClinicBook'}</h3><small>${cl.clinic_address || ''} · ${cl.clinic_phone || ''}</small></div>
-            <div style="text-align:right"><strong>ĐƠN THUỐC ĐIỆN TỬ</strong><br><small>Mã lịch: ${v.appointment_code}</small></div>
+            <div><h3>${esc(cl.clinic_name || 'Phòng khám Đa khoa ClinicBook')}</h3><small>${esc(cl.clinic_address || '')} · ${esc(cl.clinic_phone || '')}</small></div>
+            <div style="text-align:right"><strong>ĐƠN THUỐC ĐIỆN TỬ</strong><br><small>Mã lịch: ${esc(v.appointment_code)}</small></div>
           </div>
           <div class="doc-sheet-grid">
-            <div><small>Bệnh nhân</small><br><strong>${v.patient_name} (${v.patient_code})</strong></div>
-            <div><small>Ngày sinh</small><br><strong>${format(v.date_of_birth, 'date')}</strong></div>
-            <div><small>Bác sĩ điều trị</small><br><strong>${v.doctor_degree || ''} ${v.doctor_name} (${v.specialty_name})</strong></div>
-            <div><small>Chẩn đoán (ICD-10)</small><br><strong>${v.diagnosis || '—'} ${v.icd_code ? `(${v.icd_code})` : ''}</strong></div>
+            <div><small>${v.relative_name ? `Người được khám (${esc(v.relative_relationship || 'Người thân')})` : 'Bệnh nhân'}</small><br><strong>${v.relative_name ? `${esc(v.relative_name)} · Đặt bởi: ${esc(v.patient_name)}` : `${esc(v.patient_name)} (${esc(v.patient_code)})`}</strong></div>
+            <div><small>Ngày sinh</small><br><strong>${esc(format(v.relative_name ? v.relative_dob : v.date_of_birth, 'date'))}</strong></div>
+            <div><small>Bác sĩ điều trị</small><br><strong>${esc(v.doctor_degree || '')} ${esc(v.doctor_name)} (${esc(v.specialty_name)})</strong></div>
+            <div><small>Chẩn đoán (ICD-10)</small><br><strong>${esc(v.diagnosis || '—')} ${v.icd_code ? `(${esc(v.icd_code)})` : ''}</strong></div>
           </div>
           <table>
             <thead><tr><th>#</th><th>Tên thuốc &amp; Cách dùng</th><th>Số lượng</th><th>Tạm tính</th></tr></thead>
             <tbody>${rowsHtml}</tbody>
           </table>
-          <p style="margin-top:.8rem;font-size:.9rem"><strong>Lời dặn bác sĩ:</strong> ${data.prescription?.notes || v.notes || '—'}</p>
-          ${v.follow_up_date ? `<p style="margin-top:.35rem;font-size:.9rem"><strong>Ngày hẹn tái khám:</strong> ${format(v.follow_up_date, 'date')}</p>` : ''}
-        </div>`;
+          <p style="margin-top:.8rem;font-size:.9rem"><strong>Lời dặn bác sĩ:</strong> ${esc(data.prescription?.notes || v.notes || '—')}</p>
+          ${v.follow_up_date ? `<p style="margin-top:.35rem;font-size:.9rem"><strong>Ngày hẹn tái khám:</strong> ${esc(format(v.follow_up_date, 'date'))}</p>` : ''}
+        </div>
+        ${user.role === 'DOCTOR' && invoiceLocked ? '<p class="status-message no-print" style="margin-top:.8rem">Hóa đơn lượt khám này đã thanh toán — đơn thuốc đang ở chế độ chỉ xem &amp; in.</p>' : ''}`;
     };
 
     richBody.innerHTML = renderViewSheet();
@@ -1008,18 +1236,18 @@ async function openPatientHistory(patientId) {
     const data = await request('PATIENT_HISTORY', { patientId });
     const p = data.patient;
     const visitHtml = (data.visits || []).length
-      ? data.visits.map(v => `<div class="history-item"><strong>${format(v.appointment_date, 'date')} · ${v.specialty_name} (BS. ${v.doctor_name})</strong><br>Chẩn đoán: <strong>${v.diagnosis || '—'}</strong> ${v.icd_code ? `(${v.icd_code})` : ''}<br>Nội dung: ${v.examination_content || '—'}<br><small>Ghi chú: ${v.notes || '—'}</small></div>`).join('')
+      ? data.visits.map(v => `<div class="history-item"><strong>${esc(format(v.appointment_date, 'date'))} · ${esc(v.specialty_name)} (BS. ${esc(v.doctor_name)})</strong><br>Chẩn đoán: <strong>${esc(v.diagnosis || '—')}</strong> ${v.icd_code ? `(${esc(v.icd_code)})` : ''}<br>Nội dung: ${esc(v.examination_content || '—')}<br><small>Ghi chú: ${esc(v.notes || '—')}</small></div>`).join('')
       : '<p class="empty">Chưa có lượt khám trước đây.</p>';
     const labHtml = (data.labs || []).length
-      ? data.labs.map(l => `<div class="history-item"><strong>${l.lab_test_name}</strong> (${statusLabels[l.status]}) · ${format(l.created_at, 'datetime')}<br>Kết quả: ${l.result_text || 'Đang chờ'} <small>(Tham chiếu: ${l.reference_range || '—'})</small></div>`).join('')
+      ? data.labs.map(l => `<div class="history-item"><strong>${esc(l.lab_test_name)}</strong> (${esc(statusLabels[l.status])}) · ${esc(format(l.created_at, 'datetime'))}<br>Kết quả: ${esc(l.result_text || 'Đang chờ')} <small>(Tham chiếu: ${esc(l.reference_range || '—')})</small></div>`).join('')
       : '<p class="empty">Chưa có kết quả xét nghiệm.</p>';
     const intakeHtml = (data.intakes || []).length
-      ? data.intakes.map(i => `<div class="history-item"><strong>${format(i.appointment_date, 'date')} (${i.appointment_code})</strong><br>Triệu chứng: ${i.symptoms}<br>Dị ứng: <strong>${i.allergies || 'Không ghi nhận'}</strong> · Thuốc đang dùng: ${i.medications || 'Không'}</div>`).join('')
+      ? data.intakes.map(i => `<div class="history-item"><strong>${esc(format(i.appointment_date, 'date'))} (${esc(i.appointment_code)})</strong><br>Triệu chứng: ${esc(i.symptoms)}<br>Dị ứng: <strong>${esc(i.allergies || 'Không ghi nhận')}</strong> · Thuốc đang dùng: ${esc(i.medications || 'Không')}</div>`).join('')
       : '<p class="empty">Chưa có phiếu tự khai.</p>';
     richBody.innerHTML = `
       <div class="doc-sheet-grid" style="background:var(--sage-soft);padding:.8rem;border-radius:10px;margin-bottom:1rem">
-        <div><small>Bệnh nhân</small><br><strong>${p.full_name} (${p.code})</strong></div>
-        <div><small>Ngày sinh / SĐT</small><br><strong>${format(p.date_of_birth, 'date')} · ${p.phone || '—'}</strong></div>
+        <div><small>Bệnh nhân</small><br><strong>${esc(p.full_name)} (${esc(p.code)})</strong></div>
+        <div><small>Ngày sinh / SĐT</small><br><strong>${esc(format(p.date_of_birth, 'date'))} · ${esc(p.phone || '—')}</strong></div>
       </div>
       <div class="history-block"><h3>Phiếu tự khai &amp; Dị ứng gần đây</h3>${intakeHtml}</div>
       <div class="history-block"><h3>Lịch sử lượt khám</h3>${visitHtml}</div>
@@ -1065,17 +1293,17 @@ function openPrintLabModal(row) {
   richBody.innerHTML = `
     <div class="doc-sheet">
       <div class="doc-sheet-head">
-        <div><h3>${lookups.settings?.clinic_name || 'Phòng khám Đa khoa ClinicBook'}</h3><small>Khoa Xét nghiệm – Cận lâm sàng</small></div>
+        <div><h3>${esc(lookups.settings?.clinic_name || 'Phòng khám Đa khoa ClinicBook')}</h3><small>Khoa Xét nghiệm – Cận lâm sàng</small></div>
         <span class="badge" data-tone="success">Đã có kết quả</span>
       </div>
       <div class="doc-sheet-grid">
-        <div><small>Bệnh nhân</small><br><strong>${row.patient_name}</strong></div>
-        <div><small>Bác sĩ chỉ định</small><br><strong>${row.doctor_name || '—'}</strong></div>
-        <div><small>Loại xét nghiệm</small><br><strong>${row.lab_test_name}</strong></div>
-        <div><small>Thời gian trả kết quả</small><br><strong>${format(row.reported_at, 'datetime')}</strong></div>
-        <div><small>Đơn vị</small><br>${row.unit || '—'}</div>
-        <div><small>Khoảng tham chiếu</small><br>${row.reference_range || '—'}</div>
-        <div class="wide"><small>Kết quả chi tiết</small><p style="margin-top:.35rem;padding:.75rem;background:var(--sage-soft);border-radius:8px;white-space:pre-wrap">${row.result_text || '—'}</p></div>
+        <div><small>Bệnh nhân</small><br><strong>${esc(row.patient_name)}</strong></div>
+        <div><small>Bác sĩ chỉ định</small><br><strong>${esc(row.doctor_name || '—')}</strong></div>
+        <div><small>Loại xét nghiệm</small><br><strong>${esc(row.lab_test_name)}</strong></div>
+        <div><small>Thời gian trả kết quả</small><br><strong>${esc(format(row.reported_at, 'datetime'))}</strong></div>
+        <div><small>Đơn vị</small><br>${esc(row.unit || '—')}</div>
+        <div><small>Khoảng tham chiếu</small><br>${esc(row.reference_range || '—')}</div>
+        <div class="wide"><small>Kết quả chi tiết</small><p style="margin-top:.35rem;padding:.75rem;background:var(--sage-soft);border-radius:8px;white-space:pre-wrap">${esc(row.result_text || '—')}</p></div>
       </div>
     </div>
     <div class="dialog-actions no-print">
@@ -1166,35 +1394,51 @@ function showSlotPicker(fields, excludeAppointmentId) {
     try {
       const payload = { doctorId: docSel.value, date: dayInput.value };
       if (excludeAppointmentId) payload.excludeAppointmentId = excludeAppointmentId;
+      if (editor.elements.patientId?.value) payload.patientId = editor.elements.patientId.value;
       const slots = await request('AVAILABLE_SLOTS', payload);
       if (ticket !== latest || !box.isConnected) return;
       if (!slots.length) {
         box.textContent = 'Bác sĩ không có ca làm việc vào ngày này. Hãy chọn ngày khác hoặc xem mục Lịch làm việc.';
+        roomSel.value = ''; startInput.value = ''; endInput.value = '';
         return;
       }
-      const openCount = slots.filter(s => s.available).length;
+      const openSlots = slots.filter(s => s.available);
+      const openCount = openSlots.length;
       const head = node('div', undefined, 'slot-picker-head');
-      head.append(node('span', `Khung giờ khám (${openCount}/${slots.length} còn trống)`), node('small', 'Bấm chọn giờ'));
+      head.append(node('span', `Khung giờ khám (${openCount}/${slots.length} còn trống)`), node('small', openCount ? 'Bấm chọn 1 khung giờ' : 'Hãy đổi sang ngày tiếp theo'));
       const wrap = node('div', undefined, 'slot-chip-row');
+      const summary = node('div', '', 'slot-chosen-summary');
       const chips = [];
+      let matched = false;
+      const selectSlot = (sl, chipEl) => {
+        chips.forEach(c => c.classList.remove('selected'));
+        chipEl.classList.add('selected');
+        roomSel.value = String(sl.roomId);
+        startInput.value = sl.startTime;
+        endInput.value = sl.endTime;
+        summary.textContent = `Đã chọn: ${sl.startTime}–${sl.endTime} · ${sl.roomName} (${sl.roomCode})`;
+        summary.hidden = false;
+      };
       for (const sl of slots) {
-        const chip = node('button', `${sl.startTime}–${sl.endTime} (${sl.roomCode})`, 'slot-chip ' + (sl.available ? 'open' : 'booked'));
+        const suffix = sl.reason === 'PATIENT_CONFLICT' ? ' · Trùng lịch' : '';
+        const chip = node('button', `${sl.startTime}–${sl.endTime} (${sl.roomCode})${suffix}`, 'slot-chip ' + (sl.available ? 'open' : 'booked'));
         chip.type = 'button';
         chip.disabled = !sl.available;
+        if (sl.reason === 'PATIENT_CONFLICT') chip.title = 'Bệnh nhân đã có lịch khám khác trùng khung giờ này.';
         if (sl.available && startInput.value?.slice(0, 5) === sl.startTime && String(roomSel.value) === String(sl.roomId)) {
           chip.classList.add('selected');
+          summary.textContent = `Đã chọn: ${sl.startTime}–${sl.endTime} · ${sl.roomName} (${sl.roomCode})`;
+          matched = true;
         }
-        chip.addEventListener('click', () => {
-          chips.forEach(c => c.classList.remove('selected'));
-          chip.classList.add('selected');
-          roomSel.value = String(sl.roomId);
-          startInput.value = sl.startTime;
-          endInput.value = sl.endTime;
-        });
+        chip.addEventListener('click', () => selectSlot(sl, chip));
         chips.push(chip);
         wrap.append(chip);
       }
-      box.replaceChildren(head, wrap);
+      if (!matched) {
+        roomSel.value = ''; startInput.value = ''; endInput.value = '';
+        summary.textContent = openCount ? 'Chưa chọn khung giờ — vui lòng bấm một khung giờ còn trống bên trên.' : 'Ngày này đã qua giờ làm hoặc kín lịch. Vui lòng đổi Ngày khám sang ngày kế tiếp.';
+      }
+      box.replaceChildren(head, wrap, summary);
     } catch {
       if (ticket === latest && box.isConnected) box.textContent = 'Chưa tải được khung giờ trống.';
     }
@@ -1203,6 +1447,7 @@ function showSlotPicker(fields, excludeAppointmentId) {
   docSel.addEventListener('change', load);
   dayInput.addEventListener('change', load);
   editor.elements.specialtyId.addEventListener('change', load);
+  if (editor.elements.patientId) editor.elements.patientId.addEventListener('change', load);
   load();
 }
 
@@ -1212,9 +1457,15 @@ editor.addEventListener('submit', async event => {
   const spec = dialogAction;
   if (!spec?.action) return;
   const submit = $('#editor-submit'), error = $('#editor-error');
+  const formObj = Object.fromEntries(new FormData(editor));
+  if (['APPOINTMENT_CREATE', 'APPOINTMENT_RESCHEDULE'].includes(spec.action) && (!formObj.roomId || !formObj.startTime || !formObj.endTime)) {
+    error.textContent = 'Vui lòng bấm chọn một khung giờ trống 30 phút trước khi lưu lịch khám.';
+    error.hidden = false;
+    return;
+  }
   submit.disabled = true; error.hidden = true;
   try {
-    const res = await request(spec.action, { ...Object.fromEntries(new FormData(editor)), ...spec.fixed });
+    const res = await request(spec.action, { ...formObj, ...spec.fixed });
     if (dialog.open) dialog.close();
     if (spec.action === 'SCHEDULE_BULK_CREATE') {
       toast(`Đã tạo ${res.created} ca làm mới (bỏ qua ${res.skipped} ca trùng).`);
@@ -1224,6 +1475,11 @@ editor.addEventListener('submit', async event => {
       toast('Đã lưu cài đặt hệ thống (hiệu lực ngay).');
       floatingChat?.refreshStatus();
       inlineChat?.refreshStatus();
+    } else if (spec.action === 'VISIT_START') {
+      toast('Đã bắt đầu lượt khám. Chuyển sang hồ sơ khám bệnh…');
+      openPage('visits');
+      loadNotifications();
+      return;
     } else {
       toast('Đã cập nhật dữ liệu thành công.');
     }
@@ -1235,7 +1491,7 @@ editor.addEventListener('submit', async event => {
   } finally { submit.disabled = false; }
 });
 
-// ================= PRE-VISIT INTAKE & GEMINI =================
+// ================= PRE-VISIT INTAKE (UNIFIED LIVE AI) =================
 const intakeLabels = { symptoms: 'Triệu chứng hoặc lý do khám', onset: 'Thời điểm bắt đầu', medications: 'Thuốc đang dùng', allergies: 'Dị ứng đã biết' };
 function intakeNotice(text = '', error = false) {
   const box = $('#intake-message');
@@ -1247,135 +1503,12 @@ function showIntakeFields(element, fields, emptyLabel) {
   element.replaceChildren();
   for (const [key, label] of Object.entries(intakeLabels)) element.append(node('dt', label), node('dd', fields[key] || emptyLabel));
 }
-function resetPrecheckPreview() {
-  precheckDraft = null;
-  precheckReview.hidden = true;
-  $('#precheck-preview').replaceChildren();
-  precheckAppointment.replaceChildren();
-  $('#precheck-placeholder').hidden = false;
-}
-precheckForm.addEventListener('input', () => { precheckForm.elements.symptoms.setCustomValidity(''); resetPrecheckPreview(); });
-precheckForm.addEventListener('submit', event => {
-  event.preventDefault();
-  if (user?.role !== 'PATIENT') return;
-  const draft = Object.fromEntries([...new FormData(precheckForm)].map(([n, v]) => [n, v.trim()]));
-  if (!draft.symptoms) {
-    precheckForm.elements.symptoms.setCustomValidity('Hãy nhập triệu chứng hoặc lý do đi khám.');
-    precheckForm.reportValidity();
-    return;
-  }
-  precheckDraft = draft;
-  showIntakeFields($('#precheck-preview'), draft, 'Chưa khai báo');
-  const missing = Object.keys(intakeLabels).filter(n => !draft[n]).map(n => intakeLabels[n].toLowerCase());
-  $('#precheck-note').textContent = missing.length ? 'Có thể bổ sung ' + missing.join(', ') + '.' : '';
-  $('#precheck-placeholder').hidden = true;
-  precheckReview.hidden = false;
-  loadPrecheckAppointments(draft);
-});
-async function loadPrecheckAppointments(draft) {
-  const load = ++precheckLoad;
-  const statusEl = $('#precheck-status'), dest = $('#precheck-destination');
-  const book = $('#precheck-book'), retry = $('#precheck-retry');
-  dest.hidden = book.hidden = retry.hidden = true;
-  precheckSave.disabled = true;
-  statusEl.textContent = 'Đang tải lịch khám…';
-  try {
-    const rows = await request('APPOINTMENT_LIST');
-    if (precheckDraft !== draft || precheckLoad !== load) return;
-    const upcoming = rows.filter(r => ['PENDING', 'CONFIRMED', 'CHECKED_IN'].includes(r.status));
-    if (!upcoming.length) {
-      statusEl.textContent = 'Bạn có thể lưu phiếu sau khi có lịch khám.';
-      book.hidden = false;
-      return;
-    }
-    const options = upcoming.map(r => ({ value: r.id, label: [format(r.appointment_date, 'date'), format(r.start_time, 'time'), r.doctor_name, r.code].join(' · ') }));
-    choices(precheckAppointment, options, options.length === 1 ? options[0].value : null, true);
-    precheckSave.disabled = !precheckAppointment.value;
-    statusEl.textContent = 'Chọn lịch để lưu lời khai cho bác sĩ được phân công.';
-    dest.hidden = false;
-  } catch (err) {
-    if (precheckDraft === draft && precheckLoad === load) { statusEl.textContent = err.message; retry.hidden = false; }
-  }
-}
-precheckAppointment.addEventListener('change', () => { precheckSave.disabled = !precheckAppointment.value; });
-precheckSave.addEventListener('click', () => {
-  if (user?.role === 'PATIENT' && precheckDraft && precheckAppointment.value) openIntake(Number(precheckAppointment.value), precheckDraft);
-});
-$('#precheck-book').addEventListener('click', () => openPage('appointments'));
-$('#precheck-retry').addEventListener('click', () => loadPrecheckAppointments(precheckDraft));
 
-function geminiNotice(text = '', error = false) {
-  const box = $('#gemini-notice');
-  box.textContent = text;
-  box.className = error ? 'error' : 'status-message';
-  box.hidden = !text;
-}
-function showGeminiSample() {
-  const sample = geminiSession?.samples.find(item => item.id === geminiSample.value);
-  if (!sample) return;
-  showIntakeFields($('#gemini-source'), sample, 'Chưa khai báo');
-  showGeminiResult();
-  geminiNotice();
-}
-function showGeminiResult(fields) {
-  geminiResult.replaceChildren();
-  geminiResult.hidden = !fields;
-  $('#gemini-placeholder').hidden = !!fields;
-  if (fields) showIntakeFields(geminiResult, fields, 'Chưa khai báo');
-}
-async function openGeminiDemo() {
-  const current = { samples: [], configured: false };
-  geminiSession = current;
-  const mode = $('#gemini-mode');
-  mode.hidden = true; geminiRetry.hidden = true; geminiSample.disabled = true; geminiRun.disabled = true;
-  geminiSample.replaceChildren(); $('#gemini-source').replaceChildren(); showGeminiResult();
-  geminiNotice('Đang tải ca giả lập…');
-  try {
-    const { samples, configured, model } = await request('GEMINI_DEMO_LIST');
-    if (geminiSession !== current) return;
-    current.samples = samples; current.configured = configured;
-    for (const sample of samples) geminiSample.append(new Option(sample.title, sample.id));
-    geminiSample.disabled = false; geminiRun.disabled = false;
-    geminiRun.textContent = configured ? 'Tạo nháp bằng Gemini' : 'Xem kết quả mẫu';
-    $('#gemini-result-title').textContent = configured ? 'Bản nháp Gemini' : 'Bản nháp mẫu';
-    mode.textContent = configured ? model : 'Chế độ xem mẫu';
-    mode.hidden = false;
-    showGeminiSample();
-    if (!configured) geminiNotice('Máy chủ chưa có khóa Gemini. Bạn vẫn có thể xem bản nháp mẫu ngay trên trang.');
-  } catch (err) {
-    if (geminiSession === current) { geminiNotice(err.message, true); geminiRetry.hidden = false; }
-  }
-}
-geminiRetry.addEventListener('click', openGeminiDemo);
-geminiSample.addEventListener('change', showGeminiSample);
-geminiRun.addEventListener('click', async () => {
-  const current = geminiSession;
-  const sample = current?.samples.find(item => item.id === geminiSample.value);
-  if (!sample) return;
-  if (!current.configured) { showGeminiResult(sample); geminiNotice('Đang hiển thị kết quả minh họa có sẵn.'); return; }
-  geminiRun.disabled = true; geminiSample.disabled = true; showGeminiResult(); geminiNotice('Đang gọi Gemini…');
-  try {
-    const draft = await request('GEMINI_DEMO_RUN', { sampleId: sample.id });
-    if (geminiSession !== current) return;
-    showGeminiResult(draft.excerpts);
-    const missing = draft.missing.map(k => intakeLabels[k]);
-    geminiNotice(missing.length ? 'Chưa khai báo: ' + missing.join(', ') : 'Đã tạo bản nháp.');
-  } catch (err) {
-    if (geminiSession === current) {
-      // Graceful fallback so demo never feels broken if API key is invalid
-      showGeminiResult(sample);
-      geminiNotice(err.message + ' (Đang hiển thị bản minh họa cục bộ để đối chiếu.)', true);
-    }
-  } finally {
-    if (geminiSession === current) { geminiSample.disabled = false; geminiRun.disabled = false; }
-  }
-});
-
-async function openIntake(id, draft) {
+async function openIntake(id) {
   const current = { id, version: 0 };
   intakeSession = current;
   intakeForm.reset();
-  $('#intake-consent').hidden = !!draft;
+  $('#intake-consent').hidden = false;
   intakeForm.querySelector('[type="submit"]').disabled = false;
   intakeForm.hidden = true; $('#intake-review').hidden = true; $('#intake-ai').hidden = true;
   $('#intake-draft').replaceChildren(); $('#intake-generate').disabled = false;
@@ -1388,21 +1521,19 @@ async function openIntake(id, draft) {
     intakeNotice();
     if (result.editable) {
       current.version = form?.revision ?? 0;
-      const flds = draft || form?.fields;
+      const flds = form?.fields;
       for (const key of Object.keys(intakeLabels)) intakeForm.elements[key].value = flds?.[key] || '';
-      intakeForm.elements.aiConsent.checked = !draft && !!form?.aiConsent;
+      intakeForm.elements.aiConsent.checked = !!form?.aiConsent;
       intakeForm.hidden = false;
-      if (draft && form) intakeNotice('Lịch này đã có phiếu. Kiểm tra nội dung trước khi lưu bản cập nhật.');
       return;
     }
-    if (draft) { intakeNotice('Lịch này đã qua thời điểm cập nhật phiếu. Hãy chọn lịch khác.', true); return; }
     if (!form) { intakeNotice('Chưa có phiếu trước buổi khám.'); return; }
     showIntakeFields($('#intake-source'), form.fields, 'Chưa khai báo');
     $('#intake-review').hidden = false;
     if (user?.role === 'DOCTOR') {
       $('#intake-ai').hidden = !result.aiConfigured || !form.aiConsent;
-      if (!form.aiConsent) intakeNotice('Bệnh nhân chưa đồng ý gửi phiếu đến OpenAI.');
-      else if (!result.aiConfigured) intakeNotice('Tính năng OpenAI chưa được bật cho lịch hẹn này.');
+      if (!form.aiConsent) intakeNotice('Bệnh nhân chưa đồng ý dùng Trợ lý AI tóm tắt cho phiếu này.');
+      else if (!result.aiConfigured) intakeNotice('Phòng khám chưa cấu hình API Key AI (Gemini/OpenAI).');
     }
   } catch (err) {
     if (intakeSession === current && intakeDialog.open) intakeNotice(err.message, true);
@@ -1440,18 +1571,25 @@ $('#intake-generate').addEventListener('click', async event => {
 
 // ================= FORM CONTROLS =================
 const lookupOptions = entries => entries.map(row => ({ value: row.id, label: [row.code, row.name].filter(Boolean).join(' · ') }));
-function choices(select, options, value, required) {
+function choices(select, options, value, required, emptyLabel = null) {
   select.replaceChildren();
-  select.add(new Option(required ? 'Chọn…' : 'Tất cả', ''));
+  select.add(new Option(emptyLabel || (required ? 'Chọn…' : 'Tất cả'), ''));
   for (const option of options) select.add(new Option(option.label, option.value));
   if (value != null && options.some(o => String(o.value) === String(value))) select.value = String(value);
 }
 function control(field, value) {
+  if (field.type === 'hidden') {
+    const hiddenEl = node('input');
+    hiddenEl.type = 'hidden';
+    hiddenEl.name = field.name;
+    if (value != null) hiddenEl.value = value;
+    return hiddenEl;
+  }
   const label = node('label', field.label, field.wide ? 'wide' : '');
   const el = node(field.type === 'select' ? 'select' : field.type === 'textarea' ? 'textarea' : 'input');
   el.name = field.name;
   el.required = !!field.required;
-  if (field.type === 'select') choices(el, field.options || lookupOptions(lookups[field.source] || []), value, field.required);
+  if (field.type === 'select') choices(el, field.options || lookupOptions(lookups[field.source] || []), value, field.required, field.emptyLabel || null);
   else {
     if (el.tagName === 'INPUT') el.type = field.type;
     if (field.max != null) { if (field.type === 'number') el.max = field.max; else el.maxLength = field.max; }
@@ -1478,6 +1616,9 @@ async function poll() {
       revision = next;
       refreshTarget = true;
       loadNotifications();
+    }
+    if (selected === 'monitor' && !document.activeElement?.matches('#monitor-log-filter')) {
+      refreshTarget = true;
     }
     if (refreshTarget && !refreshing && !dialog.open && !intakeDialog.open && !richDialog.open) {
       refreshing = true; refreshTarget = false;

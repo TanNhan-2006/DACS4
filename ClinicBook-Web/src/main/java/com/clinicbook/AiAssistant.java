@@ -85,6 +85,109 @@ final class AiAssistant {
         return new ResolvedConfig("none", "", "local-kb", "none");
     }
 
+    boolean isConfigured(Connection c) throws SQLException {
+        return !resolveConfig(allSettings(c)).apiKey().isEmpty();
+    }
+
+    OpenAiIntake.Draft summarizeIntake(Database db, AppointmentIntake.Fields fields) throws SQLException {
+        var settings = db.read(AiAssistant::allSettings);
+        var cfg = resolveConfig(settings);
+        if (cfg.apiKey().isEmpty()) {
+            throw new Fault("AI_NOT_CONFIGURED", "Chưa cấu hình API Key AI (Gemini/OpenAI) trên máy chủ.");
+        }
+        var source = new LinkedHashMap<String, String>();
+        source.put("symptoms", fields.symptoms());
+        source.put("onset", fields.onset());
+        source.put("medications", fields.medications());
+        source.put("allergies", fields.allergies());
+        if ("openai".equals(cfg.provider())) {
+            return new OpenAiIntake(cfg.apiKey(), cfg.model()).summarize(fields);
+        }
+        if (!capacity.tryAcquire()) {
+            throw new Fault("AI_BUSY", "Trợ lý AI đang xử lý yêu cầu khác. Hãy thử lại sau ít giây.");
+        }
+        try {
+            String system = """
+                Tạo nháp trích dẫn cho bác sĩ từ phiếu tự khai JSON.
+                Với mỗi khóa (symptoms, onset, medications, allergies), trả về một đoạn nguyên văn nằm trong chuỗi gốc tương ứng (tối đa 240 ký tự) hoặc null nếu trống.
+                KHÔNG bịa đặt, không sửa chữ, không chẩn đoán. Chỉ trả về đúng JSON object gồm 4 khóa đó.
+                """;
+            var properties = new LinkedHashMap<String, Object>();
+            for (String k : source.keySet()) properties.put(k, Map.of("type", List.of("string", "null")));
+            var schema = Map.of("type", "object", "required", List.copyOf(source.keySet()),
+                "additionalProperties", false, "properties", properties);
+            String primary = cfg.model().matches("gemini-[a-z0-9.-]{2,75}") ? cfg.model() : DEFAULT_GEMINI_MODEL;
+            List<String> candidates = new ArrayList<>();
+            candidates.add(primary);
+            for (String fb : List.of("gemini-3.5-flash-lite", "gemini-3.5-flash", "gemini-2.5-flash-lite")) {
+                if (!candidates.contains(fb)) candidates.add(fb);
+            }
+            Fault lastFault = null;
+            for (String candidate : candidates) {
+                try {
+                    JsonObject jsonOut = callGeminiStructured(cfg.apiKey(), candidate, system, Wire.JSON.toJson(source), schema);
+                    return OpenAiIntake.verify(jsonOut, source);
+                } catch (Fault f) {
+                    lastFault = f;
+                    if (!"AI_MODEL".equals(f.code) && !"AI_OVERLOADED".equals(f.code)) throw f;
+                }
+            }
+            throw lastFault != null ? lastFault : new Fault("AI_UNAVAILABLE", "Chưa tạo được bản nháp AI.");
+        } finally {
+            capacity.release();
+        }
+    }
+
+    private JsonObject callGeminiStructured(String apiKey, String safeModel, String system, String userJson, Map<String, Object> schema) {
+        URI endpoint = GEMINI_HOST.resolve("/v1beta/models/" + safeModel + ":generateContent");
+        var payload = Map.of(
+            "systemInstruction", Map.of("parts", List.of(Map.of("text", system))),
+            "contents", List.of(Map.of("role", "user", "parts", List.of(Map.of("text", userJson)))),
+            "generationConfig", Map.of("responseMimeType", "application/json", "responseJsonSchema", schema, "maxOutputTokens", 1024)
+        );
+        HttpURLConnection conn = null;
+        try {
+            conn = (HttpURLConnection) endpoint.toURL().openConnection();
+            conn.setInstanceFollowRedirects(false);
+            conn.setConnectTimeout(5_000);
+            conn.setReadTimeout(16_000);
+            conn.setRequestMethod("POST");
+            conn.setRequestProperty("x-goog-api-key", apiKey);
+            conn.setRequestProperty("Content-Type", "application/json");
+            conn.setDoOutput(true);
+            byte[] body = Wire.JSON.toJson(payload).getBytes(StandardCharsets.UTF_8);
+            conn.setFixedLengthStreamingMode(body.length);
+            try (var out = conn.getOutputStream()) { out.write(body); }
+            int status = conn.getResponseCode();
+            if (status == 400 || status == 401 || status == 403) throw new Fault("AI_AUTH", "Gemini từ chối API Key (HTTP " + status + ").");
+            if (status == 404) throw new Fault("AI_MODEL", "Mô hình '" + safeModel + "' không khả dụng.");
+            if (status == 429) throw new Fault("AI_LIMIT", "Gemini đang giới hạn hạn mức (HTTP 429).");
+            if (status == 500 || status == 503 || status == 504) throw new Fault("AI_OVERLOADED", "Mô hình quá tải tạm thời.");
+            if (status < 200 || status >= 300) throw new Fault("AI_UNAVAILABLE", "Lỗi HTTP " + status);
+            try (var in = conn.getInputStream()) {
+                byte[] resp = in.readNBytes(Wire.LIMIT + 1);
+                if (resp.length > Wire.LIMIT) throw new Fault("AI_UNAVAILABLE", "Phản hồi AI quá dài.");
+                JsonObject root = JsonParser.parseString(new String(resp, StandardCharsets.UTF_8)).getAsJsonObject();
+                var parts = root.getAsJsonArray("candidates").get(0).getAsJsonObject()
+                    .getAsJsonObject("content").getAsJsonArray("parts");
+                StringBuilder text = new StringBuilder();
+                for (var el : parts) {
+                    var p = el.getAsJsonObject();
+                    if (p.has("text") && !(p.has("thought") && p.get("thought").getAsBoolean())) {
+                        text.append(p.get("text").getAsString());
+                    }
+                }
+                return JsonParser.parseString(text.toString()).getAsJsonObject();
+            }
+        } catch (Fault f) {
+            throw f;
+        } catch (IOException | JsonParseException | IllegalStateException | NullPointerException | IndexOutOfBoundsException e) {
+            throw new Fault("AI_UNAVAILABLE", "Không tạo được bản nháp từ AI.");
+        } finally {
+            if (conn != null) conn.disconnect();
+        }
+    }
+
     Map<String, Object> status(Connection c) throws SQLException {
         var settings = allSettings(c);
         var cfg = resolveConfig(settings);

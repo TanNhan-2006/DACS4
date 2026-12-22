@@ -74,7 +74,7 @@ export function createAiChatWidget({ mount, request, inline = false }) {
         <span class="ai-avatar">AI</span>
         <div>
           <strong>Trợ lý AI ClinicBook</strong>
-          <small id="ai-status-text">Đang kiểm tra kết nối AI…</small>
+          <small class="ai-status-text">Đang kiểm tra kết nối AI…</small>
         </div>
       </div>
       <div class="ai-head-actions">
@@ -91,7 +91,7 @@ export function createAiChatWidget({ mount, request, inline = false }) {
 
   const msgHost = drawer.querySelector('.ai-messages');
   const chipsHost = drawer.querySelector('.ai-chips');
-  const statusEl = drawer.querySelector('#ai-status-text');
+  const statusEl = drawer.querySelector('.ai-status-text');
   const form = drawer.querySelector('.ai-input-bar');
   const input = form.elements.message;
   const sendBtn = drawer.querySelector('.ai-send-btn');

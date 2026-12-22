@@ -21,29 +21,23 @@ final class ClinicService {
     private final Workflow workflow;
     private final BillingAndReviews billing;
     private final AppointmentIntake intake;
-    private final GeminiDemo geminiDemo;
     private final AiAssistant aiAssistant;
     private final Semaphore registrations = new Semaphore(4);
 
-    ClinicService(Database db, OpenAiIntake openAi, GeminiDemo geminiDemo) {
-        this(db, openAi, geminiDemo, new AiAssistant("", GeminiDemo.DEFAULT_MODEL, "", "gpt-4.1-mini"));
-    }
-
-    ClinicService(Database db, OpenAiIntake openAi, GeminiDemo geminiDemo, AiAssistant aiAssistant) {
+    ClinicService(Database db, AiAssistant aiAssistant) {
         this.db = db;
         this.catalog = new Catalog();
         this.booking = new Booking();
         this.workflow = new Workflow();
         this.billing = new BillingAndReviews();
-        this.intake = new AppointmentIntake(openAi);
-        this.geminiDemo = geminiDemo;
         this.aiAssistant = aiAssistant;
+        this.intake = new AppointmentIntake(aiAssistant);
     }
 
     Result publicExecute(String action, Input in) throws SQLException {
         return switch (action) {
             case "PUBLIC_PORTAL" -> new Result(db.read(catalog::publicPortal), null, Set.of());
-            case "PUBLIC_SLOTS" -> new Result(db.read(c -> booking.availableSlots(c, in)), null, Set.of());
+            case "PUBLIC_SLOTS" -> new Result(db.read(c -> booking.availableSlots(c, null, in)), null, Set.of());
             case "QUEUE_DISPLAY" -> new Result(db.read(workflow::publicQueueDisplay), null, Set.of());
             case "AI_CHAT_STATUS" -> new Result(db.read(aiAssistant::status), null, Set.of());
             case "AI_CHAT" -> new Result(aiAssistant.chat(db, in, null), null, Set.of());
@@ -166,24 +160,13 @@ final class ClinicService {
 
         return switch (action) {
             case "PUBLIC_PORTAL" -> read(session, (c, u) -> catalog.publicPortal(c));
-            case "PUBLIC_SLOTS" -> read(session, (c, u) -> booking.availableSlots(c, in));
+            case "PUBLIC_SLOTS" -> read(session, (c, u) -> booking.availableSlots(c, u, in));
             case "QUEUE_DISPLAY" -> read(session, (c, u) -> workflow.publicQueueDisplay(c));
             case "AI_CHAT_STATUS" -> read(session, (c, u) -> aiAssistant.status(c));
             case "AI_CHAT" -> {
                 User verified = db.read(c -> recheck(c, session));
                 yield new Result(aiAssistant.chat(db, in, verified), null, Set.of());
             }
-            case "GEMINI_DEMO_LIST" -> read(session, (c, u) -> {
-                require(u, ADMIN, DOCTOR, PATIENT);
-                var raw = catalog.rawSettingsMap(c);
-                String dbKey = raw.getOrDefault("gemini_api_key", "").strip();
-                String dbModel = raw.getOrDefault("ai_model", "").strip();
-                if (!dbKey.isEmpty()) {
-                    return new GeminiDemo(dbKey, dbModel.startsWith("gemini-") ? dbModel : GeminiDemo.DEFAULT_MODEL).catalog();
-                }
-                return geminiDemo.catalog();
-            });
-            case "GEMINI_DEMO_RUN" -> runGeminiDemo(session, in.text("sampleId", 32));
             case "INTAKE_GET" -> read(session, (c, u) -> intake.view(c, u, in.id("appointmentId")));
             case "INTAKE_SAVE" -> write(session, requestId, action, null, Set.of(), (c, u) -> intake.save(c, u, in));
             case "INTAKE_SUMMARIZE" -> summarizeIntake(session, in.id("appointmentId"));
@@ -209,7 +192,7 @@ final class ClinicService {
                     Set.of(ADMIN, RECEPTION, DOCTOR, PATIENT), (c, u) -> booking.schedule(c, u, in, action));
             case "SCHEDULE_BULK_CREATE" -> writeObject(session, requestId, action, "SCHEDULE_UPDATED",
                 Set.of(ADMIN, RECEPTION, DOCTOR, PATIENT), (c, u) -> booking.bulkSchedule(c, u, in));
-            case "AVAILABLE_SLOTS" -> read(session, (c, u) -> booking.availableSlots(c, in));
+            case "AVAILABLE_SLOTS" -> read(session, (c, u) -> booking.availableSlots(c, u, in));
             case "APPOINTMENT_LIST" -> read(session, (c, u) -> booking.list(c, u, in));
             case "APPOINTMENT_CREATE", "APPOINTMENT_RESCHEDULE", "APPOINTMENT_CONFIRM", "APPOINTMENT_CANCEL" ->
                 write(session, requestId, action, switch (action) {
@@ -225,11 +208,13 @@ final class ClinicService {
                 Set.of(ADMIN, DOCTOR, PATIENT, RECEPTION), (c, u) -> workflow.savePrescription(c, u, in));
             case "WALKIN_CREATE" -> writeObject(session, requestId, action, "PATIENT_CHECKED_IN",
                 Set.of(ADMIN, RECEPTION, DOCTOR), (c, u) -> workflow.walkIn(c, u, in));
-            case "QUEUE_CHECK_IN", "QUEUE_CALL", "QUEUE_SKIP", "VISIT_START", "VISIT_SAVE", "VISIT_COMPLETE" ->
+            case "QUEUE_CHECK_IN", "QUEUE_CALL", "QUEUE_SKIP", "QUEUE_CANCEL", "QUEUE_REQUEUE",
+                 "VISIT_START", "VISIT_SAVE", "VISIT_COMPLETE" ->
                 write(session, requestId, action, switch (action) {
                     case "QUEUE_CHECK_IN" -> "PATIENT_CHECKED_IN";
                     case "VISIT_START" -> "VISIT_STARTED";
                     case "VISIT_COMPLETE" -> "VISIT_COMPLETED";
+                    case "QUEUE_CANCEL" -> "APPOINTMENT_CANCELLED";
                     default -> "QUEUE_UPDATED";
                 }, Set.of(ADMIN, RECEPTION, DOCTOR, PATIENT), (c, u) -> workflow.queue(c, u, in, action));
             case "LAB_CREATE", "LAB_ACCEPT", "LAB_COMPLETE", "LAB_CANCEL" ->
@@ -292,23 +277,10 @@ final class ClinicService {
 
     private Result summarizeIntake(User session, long appointmentId) throws SQLException {
         var before = db.read(c -> intake.forSummary(c, recheck(c, session), appointmentId));
-        var draft = intake.summarize(before);
+        var draft = intake.summarize(db, before);
         var after = db.read(c -> intake.forSummary(c, recheck(c, session), appointmentId));
         if (!before.equals(after)) throw state("Phiếu đã thay đổi. Hãy tải lại trước khi tạo nháp.");
         return new Result(draft, null, Set.of());
-    }
-
-    private Result runGeminiDemo(User session, String sampleId) throws SQLException {
-        var raw = db.read(c -> {
-            require(recheck(c, session), ADMIN, DOCTOR, PATIENT);
-            return catalog.rawSettingsMap(c);
-        });
-        String dbKey = raw.getOrDefault("gemini_api_key", "").strip();
-        String dbModel = raw.getOrDefault("ai_model", "").strip();
-        GeminiDemo active = !dbKey.isEmpty()
-            ? new GeminiDemo(dbKey, dbModel.startsWith("gemini-") ? dbModel : GeminiDemo.DEFAULT_MODEL)
-            : geminiDemo;
-        return new Result(active.run(sampleId), null, Set.of());
     }
 
     private Result write(User user, String requestId, String action, String event,

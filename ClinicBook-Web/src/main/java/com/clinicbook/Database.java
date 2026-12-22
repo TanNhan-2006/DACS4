@@ -37,6 +37,12 @@ final class Database implements AutoCloseable {
         read(c -> one(c, "SELECT id FROM users LIMIT 1"));
     }
 
+    long pingMs() throws SQLException {
+        long t0 = System.nanoTime();
+        read(c -> one(c, "SELECT 1 AS ok"));
+        return Math.max(1, (System.nanoTime() - t0) / 1_000_000L);
+    }
+
     <T> T read(Work<T> work) throws SQLException {
         return use(work, false);
     }

@@ -194,6 +194,10 @@ final class WebGateway implements AutoCloseable {
 
             boolean tabMode = isTabClient(exchange);
             String key = tokenId(exchange);
+            String clientIp = exchange.getRemoteAddress() == null ? "127.0.0.1"
+                : exchange.getRemoteAddress().getAddress().getHostAddress();
+            JsonObject payload = request.data() == null ? new JsonObject() : request.data().deepCopy();
+            payload.addProperty("_clientIp", clientIp);
             TcpLink fresh = null;
             JsonObject response;
             try {
@@ -203,19 +207,19 @@ final class WebGateway implements AutoCloseable {
                     if ((request.action().equals("AI_CHAT") || request.action().equals("AI_CHAT_STATUS"))
                         && active != null && active.link.alive() && System.nanoTime() - active.seen <= MAX_IDLE) {
                         active.seen = System.nanoTime();
-                        response = active.link.request(request.action(), request.data());
+                        response = active.link.request(request.action(), payload);
                     } else {
                         try (var guest = new TcpLink(tcpHost, tcpPort)) {
-                            response = guest.request(request.action(), request.data());
+                            response = guest.request(request.action(), payload);
                         } catch (IOException ex) {
                             fail(exchange, 503, "TCP_UNAVAILABLE", "Máy chủ chưa sẵn sàng.");
                             return;
                         }
                     }
                 } else if (request.action().equals("AUTH_LOGIN")) {
-                    String remote = exchange.getRemoteAddress().getAddress().getHostAddress();
-                    String uname = request.data() != null && request.data().has("username")
-                        ? request.data().get("username").getAsString().trim().toLowerCase(Locale.ROOT) : "";
+                    String remote = clientIp;
+                    String uname = payload.has("username")
+                        ? payload.get("username").getAsString().trim().toLowerCase(Locale.ROOT) : "";
                     String rateKey = remote + "|" + uname;
                     if (checkRateLimit(rateKey)) {
                         fail(exchange, 429, "RATE_LIMITED", "Đăng nhập sai quá nhiều lần. Vui lòng thử lại sau 5 phút.");
@@ -228,7 +232,7 @@ final class WebGateway implements AutoCloseable {
                     // Only close the previous token of THIS tab, never affecting other open browser tabs!
                     if (!key.isEmpty()) remove(key);
                     fresh = new TcpLink(tcpHost, tcpPort);
-                    response = fresh.request(request.action(), request.data());
+                    response = fresh.request(request.action(), payload);
                     if (response.get("success").getAsBoolean()) {
                         clearLoginFailures(rateKey);
                         String id = UUID.randomUUID().toString();
@@ -249,7 +253,7 @@ final class WebGateway implements AutoCloseable {
                         return;
                     }
                     try (var guest = new TcpLink(tcpHost, tcpPort)) {
-                        response = guest.request(request.action(), request.data());
+                        response = guest.request(request.action(), payload);
                     } catch (IOException ex) {
                         fail(exchange, 503, "TCP_UNAVAILABLE", "Máy chủ chưa sẵn sàng. Hãy thử đăng ký lại.");
                         return;
@@ -263,7 +267,7 @@ final class WebGateway implements AutoCloseable {
                         return;
                     }
                     session.seen = System.nanoTime();
-                    response = session.link.request(request.action(), request.data());
+                    response = session.link.request(request.action(), payload);
                     if (request.action().equals("AUTH_LOGOUT") || response.get("code").getAsString().equals("UNAUTHENTICATED")) {
                         remove(key);
                         if (!tabMode) cookie(exchange, "");

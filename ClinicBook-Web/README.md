@@ -119,12 +119,13 @@ ClinicBook@Demo17
 ## 7. Cấu trúc Mã nguồn chính
 
 - `ClinicBook-Web/src/main/java/com/clinicbook/`:
-  - `Main.java` — Khởi động chế độ `all` / `tcp` / `web`, tự động nhận diện IPv4 LAN động.
-  - `WebGateway.java` — HTTP Server (`0.0.0.0:8080`), xác thực phiên cô lập theo Tab (`X-Clinic-Token`), rate-limit, `/api/network-info`.
-  - `TcpServer.java` & `TcpLink.java` & `Wire.java` — TCP Socket Server (`:5000`), giao thức JSON Lines UTF-8, đẩy sự kiện thời gian thực.
+  - `Main.java` — Khởi động chế độ `all` / `tcp` / `web`, tự động nhận diện IPv4 LAN động và bật cửa sổ `ServerMonitorGui`.
+  - `WebGateway.java` — HTTP Server (`0.0.0.0:8080`), xác thực phiên cô lập theo Tab (`X-Clinic-Token`), rate-limit, chuyển tiếp IP thật (`_clientIp`), `/api/network-info`.
+  - `TcpServer.java`, `TcpLink.java`, `Wire.java` — TCP Socket Server (`0.0.0.0:5000`), giao thức JSON Lines UTF-8, đẩy sự kiện thời gian thực, hỗ trợ `SERVER_MONITOR` / `SERVER_KICK` / `SERVER_TOGGLE_PAUSE`.
+  - `ServerMonitor.java`, `ServerMonitorGui.java` — Telemetry thời gian thực (biểu đồ 12 mốc × 10 giây, log gói tin, ping MySQL) & Cửa sổ Giao diện Server Console bằng Java Swing.
   - `ClinicService.java`, `Catalog.java`, `Booking.java`, `Workflow.java`, `BillingAndReviews.java` — Toàn bộ nghiệp vụ phòng khám, trừ tồn kho thuốc, duyệt quên mật khẩu.
-  - `AiAssistant.java`, `GeminiDemo.java`, `OpenAiIntake.java`, `EmailNotifier.java` — Chatbot AI (Gemini + OpenAI) nạp ngữ cảnh DB thật, gửi mail SMTP tùy chọn.
+  - `AiAssistant.java`, `OpenAiIntake.java`, `AppointmentIntake.java`, `EmailNotifier.java` — Chatbot AI & Tóm tắt phiếu trước khám thống nhất (Gemini + OpenAI) nạp ngữ cảnh DB thật, gửi mail SMTP tùy chọn.
   - `Database.java` — HikariCP Connection Pool (MariaDB 10.4+ & MySQL 8.0+).
 - `ClinicBook-Web/src/main/resources/web/`: `index.html`, `styles.css` (Light + Dark), `app.js`, `screens.js`, `portal.js`, `chat.js`, `icons.js`.
-- `ClinicBook-Web/database/`: Bộ SQL `01` → `10_upgrade_v3_ai_theme_network.sql`.
-- `ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java`: Kiểm thử đơn vị JUnit 5.
+- `ClinicBook-Web/database/`: Bộ SQL `01` → `11_fix_clinical_logic.sql`.
+- `ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java`: Kiểm thử đơn vị JUnit 5 (8 test cases).

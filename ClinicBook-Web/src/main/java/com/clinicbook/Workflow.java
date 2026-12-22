@@ -16,10 +16,14 @@ final class Workflow {
             Long doctor = u.role().equals(DOCTOR) ? u.profileId() : in.optionalId("doctorId");
             Long room = in.optionalId("roomId");
             return rows(c, """
-                SELECT queue_ticket_id AS id,ticket_number,queue_status AS status,patient_name,doctor_name,
-                       room_name,room_id,queue_date,appointment_id FROM v_queue_board
-                WHERE queue_date=? AND (? IS NULL OR room_id=?) AND (? IS NULL OR doctor_id=?)
-                ORDER BY room_id,ticket_number LIMIT 200
+                SELECT q.queue_ticket_id AS id, q.ticket_number, q.queue_status AS status,
+                       CASE WHEN rel.id IS NOT NULL THEN CONCAT(q.patient_name, ' (Khám cho: ', rel.full_name, ')') ELSE q.patient_name END AS patient_name,
+                       q.doctor_name, q.room_name, q.room_id, q.queue_date, q.appointment_id
+                FROM v_queue_board q
+                JOIN appointments a ON a.id = q.appointment_id
+                LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
+                WHERE q.queue_date=? AND (? IS NULL OR q.room_id=?) AND (? IS NULL OR q.doctor_id=?)
+                ORDER BY q.room_id, q.ticket_number LIMIT 200
                 """, day == null ? LocalDate.now(Input.ZONE) : day, room, room, doctor, doctor);
         }
         if (action.equals("VISIT_LIST")) {
@@ -29,18 +33,22 @@ final class Workflow {
             return rows(c, """
                 SELECT v.id, v.queue_ticket_id, v.status, v.examination_content, v.diagnosis, v.icd_code,
                        v.follow_up_date, v.notes, v.started_at, v.ended_at,
-                       p.id AS patient_id, p.full_name AS patient_name,
+                       p.id AS patient_id,
+                       CASE WHEN rel.id IS NOT NULL THEN CONCAT(p.full_name, ' (', rel.relationship, ': ', rel.full_name, ')') ELSE p.full_name END AS patient_name,
                        d.id AS doctor_id, d.full_name AS doctor_name,
                        s.name AS specialty_name,
                        a.id AS appointment_id, a.code AS appointment_code, a.appointment_date,
-                       pr.id AS prescription_id
+                       pr.id AS prescription_id,
+                       inv.status AS invoice_status
                 FROM visits v
                 JOIN queue_tickets q ON q.id = v.queue_ticket_id
                 JOIN appointments a ON a.id = q.appointment_id
                 JOIN patients p ON p.id = a.patient_id
+                LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
                 JOIN doctors d ON d.id = a.doctor_id
                 JOIN specialties s ON s.id = a.specialty_id
                 LEFT JOIN prescriptions pr ON pr.visit_id = v.id
+                LEFT JOIN invoices inv ON inv.appointment_id = a.id
                 WHERE (? IS NULL OR a.doctor_id=?)
                   AND (? IS NULL OR a.patient_id=?)
                   AND (? IS NULL OR a.appointment_date=?)
@@ -53,10 +61,15 @@ final class Workflow {
         String status = in.optional("status", 24);
         return rows(c, """
             SELECT o.lab_order_id AS id, o.visit_id, o.status, o.assigned_to, o.created_at, o.lab_test_name,
-                   o.patient_name, o.reported_at, l.instructions, l.cancellation_reason, r.result_text,
+                   CASE WHEN rel.id IS NOT NULL THEN CONCAT(o.patient_name, ' (', rel.relationship, ': ', rel.full_name, ')') ELSE o.patient_name END AS patient_name,
+                   o.reported_at, l.instructions, l.cancellation_reason, r.result_text,
                    t.price, t.unit, t.reference_range, d.full_name AS doctor_name
             FROM v_lab_order_summary o
             JOIN lab_orders l ON l.id = o.lab_order_id
+            JOIN visits v ON v.id = o.visit_id
+            JOIN queue_tickets qt ON qt.id = v.queue_ticket_id
+            JOIN appointments a ON a.id = qt.appointment_id
+            LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
             JOIN lab_tests t ON t.id = o.lab_test_id
             JOIN doctors d ON d.id = o.doctor_id
             LEFT JOIN lab_results r ON r.id = o.lab_result_id
@@ -152,11 +165,14 @@ final class Workflow {
                    v.started_at, v.ended_at,
                    a.id AS appointment_id, a.code AS appointment_code, a.appointment_date, a.patient_id, a.doctor_id,
                    p.code AS patient_code, p.full_name AS patient_name, p.date_of_birth, p.gender, p.phone, p.address,
+                   rel.full_name AS relative_name, rel.relationship AS relative_relationship,
+                   rel.date_of_birth AS relative_dob, rel.gender AS relative_gender,
                    d.full_name AS doctor_name, d.degree AS doctor_degree, s.name AS specialty_name
             FROM visits v
             JOIN queue_tickets q ON q.id = v.queue_ticket_id
             JOIN appointments a ON a.id = q.appointment_id
             JOIN patients p ON p.id = a.patient_id
+            LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
             JOIN doctors d ON d.id = a.doctor_id
             JOIN specialties s ON s.id = a.specialty_id
             WHERE v.id=?""", visitId));
@@ -185,13 +201,19 @@ final class Workflow {
         // MariaDB-compatible locking: lock visits first, then read joined metadata
         found(one(c, "SELECT id FROM visits WHERE id=? FOR UPDATE", visitId));
         var visit = found(one(c, """
-            SELECT v.status, a.doctor_id, a.patient_id, p.user_id AS patient_uid
+            SELECT v.status, a.id AS appointment_id, a.doctor_id, a.patient_id, p.user_id AS patient_uid
             FROM visits v
             JOIN queue_tickets q ON q.id = v.queue_ticket_id
             JOIN appointments a ON a.id = q.appointment_id
             JOIN patients p ON p.id = a.patient_id
             WHERE v.id=?""", visitId));
         if (num(visit, "doctor_id") != u.profileId()) forbidden();
+        long apptId = num(visit, "appointment_id");
+        // Block editing prescription if invoice is already PAID or REFUNDED!
+        var existingInv = one(c, "SELECT id, status FROM invoices WHERE appointment_id=? FOR UPDATE", apptId);
+        if (existingInv != null && !"UNPAID".equals(str(existingInv, "status"))) {
+            throw state("Hóa đơn của lượt khám này đã thanh toán/hoàn tiền. Không thể sửa đơn thuốc làm sai lệch viện phí và kho thuốc.");
+        }
 
         String notes = in.optional("notes", 500);
         var itemsArray = in.array("items");
@@ -258,6 +280,11 @@ final class Workflow {
                 "Các thuốc cần nhập thêm: " + String.join(", ", lowStockAlerts));
         }
 
+        // Automatically synchronize UNPAID invoice medicine_fee & total_amount immediately!
+        if (existingInv != null && "UNPAID".equals(str(existingInv, "status"))) {
+            BillingAndReviews.upsertInvoiceForAppointment(c, apptId, u.userId());
+        }
+
         if (visit.get("patient_uid") instanceof Number n) {
             BillingAndReviews.notifyUsers(c, Set.of(n.longValue()), "VISIT_COMPLETED",
                 "Đơn thuốc điện tử đã sẵn sàng",
@@ -269,60 +296,76 @@ final class Workflow {
     Map<String, Object> walkIn(Connection c, User u, Input in) throws SQLException {
         require(u, ADMIN, RECEPTION);
         long patientId = in.id("patientId");
+        Long relativeId = in.optionalId("relativeId");
         long doctorId = in.id("doctorId");
         long specialtyId = in.id("specialtyId");
-        long roomId = in.id("roomId");
+        Long requestedRoom = in.optionalId("roomId");
         String reason = Objects.requireNonNullElse(in.optional("reason", 500), "Khám trực tiếp tại quầy (Walk-in)");
         LocalDate today = LocalDate.now(Input.ZONE);
         LocalTime now = LocalTime.now(Input.ZONE).withSecond(0).withNano(0);
 
         Booking.lockDoctor(c, doctorId);
-        found(one(c, "SELECT id FROM rooms WHERE id=? FOR UPDATE", roomId));
         Booking.assertActive(c, "patients", patientId);
-        Booking.assertActive(c, "rooms", roomId);
+        if (relativeId != null) {
+            var rel = found(one(c, "SELECT patient_id FROM patient_relatives WHERE id=?", relativeId));
+            if (num(rel, "patient_id") != patientId) forbidden();
+        }
         var doc = found(one(c, "SELECT specialty_id, is_active FROM doctors WHERE id=?", doctorId));
         if (!active(doc) || num(doc, "specialty_id") != specialtyId) throw state("Bác sĩ hoặc chuyên khoa không phù hợp.");
 
+        // Prevent duplicate active queue ticket for same patient + doctor today
+        if (one(c, """
+            SELECT q.id FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id
+            WHERE a.patient_id=? AND a.doctor_id=? AND q.queue_date=? AND q.status IN ('WAITING','CALLED','IN_PROGRESS') LIMIT 1
+            """, patientId, doctorId, today) != null) {
+            throw state("Bệnh nhân đã có số thứ tự đang chờ/khám với bác sĩ này hôm nay.");
+        }
+        // Prevent accidentally creating a duplicate walk-in when the patient ALREADY has a booked appointment today!
+        var bookedToday = one(c, """
+            SELECT code FROM appointments
+            WHERE patient_id=? AND doctor_id=? AND appointment_date=? AND status IN ('PENDING','CONFIRMED') LIMIT 1
+            """, patientId, doctorId, today);
+        if (bookedToday != null) {
+            throw state("Bệnh nhân đã có lịch hẹn hôm nay với bác sĩ này (mã " + str(bookedToday, "code")
+                + "). Vui lòng bấm Check-in tại màn hình Lịch khám thay vì tạo Walk-in mới.");
+        }
+
+        // Only allow Walk-in into an active shift that STILL HAS TIME REMAINING today (never backdate into the past!)
         var shift = one(c, """
-            SELECT start_time, end_time FROM doctor_schedules
-            WHERE doctor_id=? AND room_id=? AND work_date=? AND is_active
-            ORDER BY ABS(TIME_TO_SEC(TIMEDIFF(start_time, ?))) LIMIT 1""", doctorId, roomId, today, now);
-        if (shift == null) throw new Fault("OUTSIDE_SCHEDULE", "Bác sĩ không có ca làm hôm nay tại phòng này.");
+            SELECT room_id, start_time, end_time FROM doctor_schedules
+            WHERE doctor_id=? AND work_date=? AND is_active
+              AND (? IS NULL OR room_id=?)
+              AND end_time > ?
+            ORDER BY start_time LIMIT 1""", doctorId, today, requestedRoom, requestedRoom, now);
+        if (shift == null) {
+            throw new Fault("OUTSIDE_SCHEDULE",
+                "Bác sĩ hiện không còn ca trực nào đang mở hôm nay. Vui lòng đặt lịch hẹn cho ngày tiếp theo.");
+        }
+
+        long roomId = num(shift, "room_id");
+        found(one(c, "SELECT id FROM rooms WHERE id=? FOR UPDATE", roomId));
+        Booking.assertActive(c, "rooms", roomId);
 
         LocalTime shiftStart = LocalTime.parse(str(shift, "start_time"));
         LocalTime shiftEnd = LocalTime.parse(str(shift, "end_time"));
         LocalTime slotStart = now.isBefore(shiftStart) ? shiftStart : now;
-        if (!slotStart.plusMinutes(15).isBefore(shiftEnd.plusSeconds(1))) {
-            slotStart = shiftStart;
-        }
-        // Find first free 15-minute window inside today's shift
         LocalTime chosenStart = null, chosenEnd = null;
         for (LocalTime cur = slotStart; !cur.plusMinutes(15).isAfter(shiftEnd); cur = cur.plusMinutes(15)) {
             LocalTime nxt = cur.plusMinutes(15);
             boolean conflict = one(c, """
                 SELECT id FROM appointments WHERE appointment_date=? AND status<>'CANCELLED'
-                  AND (doctor_id=? OR room_id=?) AND start_time<? AND end_time>? LIMIT 1
-                """, today, doctorId, roomId, nxt, cur) != null;
+                  AND (doctor_id=? OR room_id=? OR patient_id=?) AND start_time<? AND end_time>? LIMIT 1
+                """, today, doctorId, roomId, patientId, nxt, cur) != null;
             if (!conflict) { chosenStart = cur; chosenEnd = nxt; break; }
         }
-        if (chosenStart == null) {
-            for (LocalTime cur = shiftStart; !cur.plusMinutes(15).isAfter(shiftEnd); cur = cur.plusMinutes(15)) {
-                LocalTime nxt = cur.plusMinutes(15);
-                boolean conflict = one(c, """
-                    SELECT id FROM appointments WHERE appointment_date=? AND status<>'CANCELLED'
-                      AND (doctor_id=? OR room_id=?) AND start_time<? AND end_time>? LIMIT 1
-                    """, today, doctorId, roomId, nxt, cur) != null;
-                if (!conflict) { chosenStart = cur; chosenEnd = nxt; break; }
-            }
-        }
-        if (chosenStart == null) throw new Fault("APPOINTMENT_CONFLICT", "Ca làm hôm nay của bác sĩ/phòng đã kín lịch.");
+        if (chosenStart == null) throw new Fault("APPOINTMENT_CONFLICT", "Ca trực hôm nay của bác sĩ/phòng đã kín lịch.");
 
         String apptCode = Catalog.code("WL");
         long apptId = insert(c, """
-            INSERT INTO appointments(code,patient_id,doctor_id,specialty_id,room_id,appointment_date,
+            INSERT INTO appointments(code,patient_id,relative_id,doctor_id,specialty_id,room_id,appointment_date,
                 start_time,end_time,reason,status,version,created_by)
-            VALUES(?,?,?,?,?,?,?,?,?,'CONFIRMED',1,?)""",
-            apptCode, patientId, doctorId, specialtyId, roomId, today, chosenStart, chosenEnd, reason, u.userId());
+            VALUES(?,?,?,?,?,?,?,?,?,?,'CONFIRMED',1,?)""",
+            apptCode, patientId, relativeId, doctorId, specialtyId, roomId, today, chosenStart, chosenEnd, reason, u.userId());
         Booking.log(c, apptId, u, "CREATED", null, Wire.JSON.toJson(Map.of("status", "CONFIRMED", "walkIn", true)));
 
         update(c, """
@@ -335,8 +378,11 @@ final class Workflow {
             INSERT INTO queue_tickets(appointment_id,room_id,queue_date,ticket_number,checked_in_by)
             VALUES(?,?,?,?,?)""", apptId, roomId, today, number, u.userId());
         Booking.setStatus(c, u, apptId, "CONFIRMED", "CHECKED_IN", "CHECKED_IN");
+        Booking.notifyPatientOfAppointment(c, apptId, "PATIENT_CHECKED_IN",
+            "Tiếp đón Walk-in · Số #" + number,
+            "Bạn đã được cấp số thứ tự #" + number + ". Vui lòng chờ gọi tên tại phòng khám.");
 
-        return Map.of("id", ticketId, "appointmentId", apptId, "code", apptCode, "ticketNumber", number);
+        return Map.of("id", ticketId, "appointmentId", apptId, "code", apptCode, "ticketNumber", number, "roomId", roomId);
     }
 
     long queue(Connection c, User u, Input in, String action) throws SQLException {
@@ -344,21 +390,65 @@ final class Workflow {
             require(u, ADMIN, RECEPTION);
             return checkIn(c, u, in.id("appointmentId"));
         }
+        if (action.equals("QUEUE_CANCEL")) {
+            require(u, ADMIN, RECEPTION);
+            long ticket = in.id("ticketId");
+            var row = found(one(c, "SELECT id, appointment_id, status FROM queue_tickets WHERE id=? FOR UPDATE", ticket));
+            String st = str(row, "status");
+            if (!Set.of("WAITING", "CALLED").contains(st)) {
+                throw state("Chỉ hủy được phiếu đang chờ hoặc đang gọi (chưa vào khám).");
+            }
+            long apptId = num(row, "appointment_id");
+            var appt = Booking.appointment(c, apptId, true);
+            update(c, "UPDATE queue_tickets SET status='SKIPPED' WHERE id=?", ticket);
+            Booking.setStatus(c, u, apptId, str(appt, "status"), "CANCELLED", "CANCELLED");
+            Booking.notifyPatientOfAppointment(c, apptId, "APPOINTMENT_CANCELLED", "Đã hủy phiếu chờ",
+                "Phiếu thứ tự chờ khám của bạn đã được hủy theo yêu cầu tại quầy.");
+            return ticket;
+        }
+        if (action.equals("QUEUE_REQUEUE")) {
+            require(u, ADMIN, RECEPTION, DOCTOR);
+            long ticket = in.id("ticketId");
+            var row = found(one(c, """
+                SELECT q.id, q.appointment_id, q.room_id, q.queue_date, q.status, a.doctor_id, a.status AS appt_status
+                FROM queue_tickets q JOIN appointments a ON a.id = q.appointment_id
+                WHERE q.id=?""", ticket));
+            if (u.role().equals(DOCTOR) && num(row, "doctor_id") != u.profileId()) forbidden();
+            found(one(c, "SELECT id FROM queue_tickets WHERE id=? FOR UPDATE", ticket));
+            String st = str(row, "status");
+            if (!Set.of("CALLED", "SKIPPED").contains(st)) {
+                throw state("Chỉ có thể đưa lại hàng đợi phiếu đang gọi hoặc vắng mặt.");
+            }
+            long apptId = num(row, "appointment_id");
+            if ("CANCELLED".equals(str(row, "appt_status")) || "COMPLETED".equals(str(row, "appt_status"))) {
+                throw state("Lịch khám này đã đóng, không thể đưa lại hàng đợi.");
+            }
+            long roomId = num(row, "room_id");
+            LocalDate qDate = LocalDate.parse(str(row, "queue_date"));
+            var counter = one(c, "SELECT last_number FROM queue_counters WHERE room_id=? AND queue_date=? FOR UPDATE", roomId, qDate);
+            long nextNum = (counter == null ? 0 : num(counter, "last_number")) + 1;
+            update(c, "UPDATE queue_counters SET last_number=? WHERE room_id=? AND queue_date=?", nextNum, roomId, qDate);
+            update(c, "UPDATE queue_tickets SET status='WAITING', ticket_number=? WHERE id=?", nextNum, ticket);
+            Booking.setStatus(c, u, apptId, str(row, "appt_status"), "CHECKED_IN", "CHECKED_IN");
+            Booking.notifyPatientOfAppointment(c, apptId, "QUEUE_UPDATED", "Đưa lại vào hàng đợi · Số #" + nextNum,
+                "Bạn đã được cấp lại số #" + nextNum + " cuối hàng đợi. Vui lòng chú ý khi được gọi tên.");
+            return ticket;
+        }
         require(u, DOCTOR);
         Booking.lockDoctor(c, u.profileId());
         if (action.equals("QUEUE_CALL")) {
-            long room = in.id("roomId");
+            Long room = in.optionalId("roomId");
             if (one(c, """
                 SELECT q.id FROM queue_tickets q JOIN appointments a ON a.id=q.appointment_id
-                WHERE a.doctor_id=? AND q.status IN ('CALLED','IN_PROGRESS') LIMIT 1
-                """, u.profileId()) != null) throw state("Hãy xử lý phiếu đang gọi hoặc đang khám.");
+                WHERE a.doctor_id=? AND q.queue_date=CURRENT_DATE AND q.status IN ('CALLED','IN_PROGRESS') LIMIT 1
+                """, u.profileId()) != null) throw state("Hãy xử lý phiếu đang gọi hoặc đang khám hôm nay.");
             var next = one(c, """
-                SELECT q.id, q.ticket_number, q.appointment_id FROM queue_tickets q
+                SELECT q.id, q.ticket_number, q.appointment_id, q.room_id FROM queue_tickets q
                 JOIN appointments a ON a.id=q.appointment_id
-                WHERE a.doctor_id=? AND q.room_id=? AND q.queue_date=CURRENT_DATE AND q.status='WAITING'
+                WHERE a.doctor_id=? AND (? IS NULL OR q.room_id=?) AND q.queue_date=CURRENT_DATE AND q.status='WAITING'
                 ORDER BY q.ticket_number LIMIT 1
-                """, u.profileId(), room);
-            if (next == null) throw state("Phòng này không có bệnh nhân đang chờ bạn.");
+                """, u.profileId(), room, room);
+            if (next == null) throw state("Hiện không có bệnh nhân nào đang chờ khám của bạn hôm nay.");
             long id = num(next, "id");
             update(c, "UPDATE queue_tickets SET status='CALLED' WHERE id=?", id);
             Booking.notifyPatientOfAppointment(c, num(next, "appointment_id"), "QUEUE_UPDATED",
@@ -388,7 +478,7 @@ final class Workflow {
             return insert(c, "INSERT INTO visits(queue_ticket_id) VALUES(?)", ticket);
         }
         requireStatus(current, "IN_PROGRESS");
-        var visit = found(one(c, "SELECT id FROM visits WHERE queue_ticket_id=? FOR UPDATE", ticket));
+        var visit = found(one(c, "SELECT id, examination_content, diagnosis FROM visits WHERE queue_ticket_id=? FOR UPDATE", ticket));
         long visitId = num(visit, "id");
         if (action.equals("VISIT_SAVE")) {
             update(c, """
@@ -402,14 +492,29 @@ final class Workflow {
                 visitId);
             return visitId;
         }
+        // STRICT CLINICAL VALIDATION BEFORE COMPLETING A VISIT!
+        String examContent = str(visit, "examination_content");
+        String diag = str(visit, "diagnosis");
+        if (examContent == null || examContent.isBlank() || diag == null || diag.isBlank()) {
+            throw state("Vui lòng bấm 'Ghi khám & Chẩn đoán' (nhập Nội dung khám và Chẩn đoán bệnh) trước khi hoàn thành lượt khám.");
+        }
+        var pendingLabs = one(c, """
+            SELECT COUNT(*) AS cnt FROM lab_orders
+            WHERE visit_id=? AND status IN ('PENDING','PROCESSING')""", visitId);
+        if (pendingLabs != null && num(pendingLabs, "cnt") > 0) {
+            throw state("Còn " + num(pendingLabs, "cnt") + " phiếu xét nghiệm chưa có kết quả. Vui lòng đợi KTV trả kết quả hoặc hủy chỉ định trước khi hoàn thành khám.");
+        }
         update(c, "UPDATE visits SET status='COMPLETED',ended_at=CURRENT_TIMESTAMP WHERE id=?", visitId);
         update(c, "UPDATE queue_tickets SET status='COMPLETED' WHERE id=?", ticket);
         Booking.setStatus(c, u, appointment, appointmentStatus, "COMPLETED", "VISIT_COMPLETED");
-        // Auto-generate or refresh UNPAID invoice for billing desk
+        // Auto-generate or refresh UNPAID invoice for billing desk & notify both Patient and Reception!
         BillingAndReviews.upsertInvoiceForAppointment(c, appointment, u.userId());
         Booking.notifyPatientOfAppointment(c, appointment, "VISIT_COMPLETED",
             "Lượt khám đã hoàn thành",
-            "Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, hóa đơn và gửi đánh giá.");
+            "Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.");
+        BillingAndReviews.notifyUsers(c, BillingAndReviews.usersByRoles(c, RECEPTION, ADMIN), "INVOICE_UPDATED",
+            "Có hóa đơn mới cần thu phí",
+            "Bác sĩ vừa hoàn thành lượt khám #" + visitId + ". Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.");
         return visitId;
     }
 
@@ -419,7 +524,10 @@ final class Workflow {
         var row = Booking.lockedAppointment(c, appointment, before);
         var existing = one(c, "SELECT id FROM queue_tickets WHERE appointment_id=?", appointment);
         if (existing != null) return num(existing, "id");
-        requireStatus(str(row, "status"), "CONFIRMED");
+        String st = str(row, "status");
+        if (!Set.of("PENDING", "CONFIRMED").contains(st)) {
+            throw state("Chỉ check-in lịch ở trạng thái Chờ xác nhận hoặc Đã xác nhận.");
+        }
         LocalDate day = LocalDate.now(Input.ZONE);
         if (!day.toString().equals(str(row, "appointment_date"))) throw state("Chỉ check-in cho lịch hôm nay.");
         long room = num(row, "room_id");
@@ -433,7 +541,7 @@ final class Workflow {
         long ticket = insert(c, """
             INSERT INTO queue_tickets(appointment_id,room_id,queue_date,ticket_number,checked_in_by)
             VALUES(?,?,?,?,?)""", appointment, room, day, number, u.userId());
-        Booking.setStatus(c, u, appointment, "CONFIRMED", "CHECKED_IN", "CHECKED_IN");
+        Booking.setStatus(c, u, appointment, st, "CHECKED_IN", "CHECKED_IN");
         Booking.notifyPatientOfAppointment(c, appointment, "PATIENT_CHECKED_IN",
             "Đã Check-in · Số thứ tự #" + number,
             "Bạn đã được cấp số thứ tự #" + number + ". Vui lòng chờ gọi tên tại sảnh.");
@@ -460,7 +568,7 @@ final class Workflow {
                 "Yêu cầu xét nghiệm mới #" + orderId, "Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.");
             return orderId;
         }
-        require(u, DOCTOR, LAB);
+        require(u, ADMIN, DOCTOR, LAB);
         long id = in.id("id");
         // MariaDB 10.4 + MySQL 8 compatible locking: lock lab_orders row directly instead of `FOR UPDATE OF o`
         found(one(c, "SELECT id FROM lab_orders WHERE id=? FOR UPDATE", id));
@@ -473,7 +581,11 @@ final class Workflow {
             WHERE o.id=?""", id));
         String status = str(row, "status");
         if (action.equals("LAB_CANCEL")) {
-            if (u.role().equals(DOCTOR)) {
+            if (u.role().equals(ADMIN)) {
+                if (!Set.of("PENDING", "PROCESSING").contains(status)) {
+                    throw state("Chỉ hủy được phiếu xét nghiệm đang chờ hoặc đang xử lý.");
+                }
+            } else if (u.role().equals(DOCTOR)) {
                 if (num(row, "doctor_id") != u.profileId()) forbidden();
                 requireStatus(status, "PENDING");
             } else {

@@ -10,9 +10,9 @@ import static com.clinicbook.Database.*;
 final class AppointmentIntake {
     private static final Set<String> EDITABLE = Set.of("PENDING", "CONFIRMED", "CHECKED_IN");
     private static final Set<String> CLOSED = Set.of("CANCELLED", "NO_SHOW");
-    private final OpenAiIntake openAi;
+    private final AiAssistant aiAssistant;
 
-    AppointmentIntake(OpenAiIntake openAi) { this.openAi = openAi; }
+    AppointmentIntake(AiAssistant aiAssistant) { this.aiAssistant = aiAssistant; }
 
     record Fields(String symptoms, String onset, String medications, String allergies) {}
     record Form(Fields fields, boolean aiConsent, int revision) {}
@@ -21,7 +21,7 @@ final class AppointmentIntake {
     View view(Connection c, User u, long id) throws SQLException {
         var a = appointment(c, u, id, false);
         return new View(form(c, id), u.role().equals(PATIENT) && EDITABLE.contains(str(a, "status")),
-            u.role().equals(DOCTOR) && openAi.configured() && !CLOSED.contains(str(a, "status")));
+            u.role().equals(DOCTOR) && aiAssistant.isConfigured(c) && !CLOSED.contains(str(a, "status")));
     }
 
     long save(Connection c, User u, Input in) throws SQLException {
@@ -54,11 +54,13 @@ final class AppointmentIntake {
         if (CLOSED.contains(str(a, "status"))) throw state("Lịch hẹn đã đóng.");
         Form form = form(c, id);
         if (form == null) throw state("Bệnh nhân chưa gửi phiếu.");
-        if (!form.aiConsent()) throw new Fault("AI_CONSENT_REQUIRED", "Bệnh nhân chưa đồng ý dùng OpenAI cho phiếu này.");
+        if (!form.aiConsent()) throw new Fault("AI_CONSENT_REQUIRED", "Bệnh nhân chưa đồng ý dùng Trợ lý AI tóm tắt cho phiếu này.");
         return form;
     }
 
-    OpenAiIntake.Draft summarize(Form form) { return openAi.summarize(form.fields()); }
+    OpenAiIntake.Draft summarize(Database db, Form form) throws SQLException {
+        return aiAssistant.summarizeIntake(db, form.fields());
+    }
 
     private static Map<String,Object> appointment(Connection c, User u, long id, boolean lock) throws SQLException {
         require(u, PATIENT, DOCTOR);

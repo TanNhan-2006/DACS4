@@ -16,19 +16,22 @@ final class BillingAndReviews {
         String q = Catalog.search(in);
         return rows(c, """
             SELECT i.id, i.code, i.appointment_id, a.code AS appointment_code, a.appointment_date,
-                   i.patient_id, p.full_name AS patient_name, d.full_name AS doctor_name,
+                   i.patient_id,
+                   CASE WHEN rel.id IS NOT NULL THEN CONCAT(p.full_name, ' (', rel.relationship, ': ', rel.full_name, ')') ELSE p.full_name END AS patient_name,
+                   d.full_name AS doctor_name,
                    i.consultation_fee, i.lab_fee, i.medicine_fee, i.total_amount,
                    i.payment_method, i.status, i.paid_at, i.notes, i.created_at
             FROM invoices i
             JOIN appointments a ON a.id = i.appointment_id
             JOIN patients p ON p.id = i.patient_id
+            LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
             JOIN doctors d ON d.id = a.doctor_id
             WHERE (? IS NULL OR i.patient_id=?)
               AND (? IS NULL OR i.status=?)
               AND (? IS NULL OR a.appointment_date=?)
-              AND (i.code LIKE ? ESCAPE '!' OR a.code LIKE ? ESCAPE '!' OR p.full_name LIKE ? ESCAPE '!')
+              AND (i.code LIKE ? ESCAPE '!' OR a.code LIKE ? ESCAPE '!' OR p.full_name LIKE ? ESCAPE '!' OR COALESCE(rel.full_name, '') LIKE ? ESCAPE '!')
             ORDER BY i.id DESC LIMIT 200""",
-            patient, patient, status, status, day, day, q, q, q);
+            patient, patient, status, status, day, day, q, q, q, q);
     }
 
     Object invoiceDetail(Connection c, User u, Input in) throws SQLException {
@@ -36,13 +39,16 @@ final class BillingAndReviews {
         long id = in.id("id");
         var inv = found(one(c, """
             SELECT i.id, i.code, i.appointment_id, a.code AS appointment_code, a.appointment_date,
-                   i.patient_id, p.code AS patient_code, p.full_name AS patient_name, p.phone AS patient_phone,
+                   i.patient_id, p.code AS patient_code,
+                   CASE WHEN rel.id IS NOT NULL THEN CONCAT(p.full_name, ' (', rel.relationship, ': ', rel.full_name, ')') ELSE p.full_name END AS patient_name,
+                   p.phone AS patient_phone,
                    d.full_name AS doctor_name, d.degree AS doctor_degree, s.name AS specialty_name,
                    i.consultation_fee, i.lab_fee, i.medicine_fee, i.total_amount,
                    i.payment_method, i.status, i.paid_at, i.notes, i.created_at
             FROM invoices i
             JOIN appointments a ON a.id = i.appointment_id
             JOIN patients p ON p.id = i.patient_id
+            LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
             JOIN doctors d ON d.id = a.doctor_id
             JOIN specialties s ON s.id = a.specialty_id
             WHERE i.id=?""", id));
@@ -113,14 +119,22 @@ final class BillingAndReviews {
 
     long generateInvoice(Connection c, User u, Input in) throws SQLException {
         require(u, ADMIN, RECEPTION);
-        return upsertInvoiceForAppointment(c, in.id("appointmentId"), u.userId());
+        long apptId = in.id("appointmentId");
+        var appt = Booking.appointment(c, apptId, false);
+        if (!"COMPLETED".equals(str(appt, "status"))) {
+            throw state("Chỉ lập hóa đơn sau khi bác sĩ đã hoàn thành lượt khám.");
+        }
+        return upsertInvoiceForAppointment(c, apptId, u.userId());
     }
 
     long payInvoice(Connection c, User u, Input in) throws SQLException {
         require(u, ADMIN, RECEPTION);
         long id = in.id("id");
+        var invCheck = found(one(c, "SELECT id, appointment_id, status FROM invoices WHERE id=? FOR UPDATE", id));
+        if (!"UNPAID".equals(str(invCheck, "status"))) throw state("Hóa đơn không ở trạng thái chờ thanh toán.");
+        // Always sync latest lab_fee & medicine_fee right before collecting payment
+        upsertInvoiceForAppointment(c, num(invCheck, "appointment_id"), u.userId());
         var inv = found(one(c, "SELECT id, appointment_id, status, total_amount, code FROM invoices WHERE id=? FOR UPDATE", id));
-        if (!"UNPAID".equals(str(inv, "status"))) throw state("Hóa đơn không ở trạng thái chờ thanh toán.");
         String method = in.choice("paymentMethod", "CASH", "BANK_QR", "CARD", "INSURANCE");
         String notes = in.optional("notes", 500);
         update(c, """
@@ -135,9 +149,13 @@ final class BillingAndReviews {
     long refundInvoice(Connection c, User u, Input in) throws SQLException {
         require(u, ADMIN);
         long id = in.id("id");
-        var inv = found(one(c, "SELECT id, status FROM invoices WHERE id=? FOR UPDATE", id));
+        var inv = found(one(c, "SELECT id, code, appointment_id, status FROM invoices WHERE id=? FOR UPDATE", id));
         if (!"PAID".equals(str(inv, "status"))) throw state("Chỉ hoàn tiền hóa đơn đã thanh toán.");
-        update(c, "UPDATE invoices SET status='REFUNDED', notes=? WHERE id=?", in.text("notes", 500), id);
+        String reason = in.text("notes", 500);
+        update(c, "UPDATE invoices SET status='REFUNDED', notes=? WHERE id=?", reason, id);
+        Booking.notifyPatientOfAppointment(c, num(inv, "appointment_id"), "INVOICE_REFUNDED",
+            "Đã hoàn tiền hóa đơn " + str(inv, "code"),
+            "Hóa đơn của bạn đã được hoàn tiền. Lý do: " + reason);
         return id;
     }
 

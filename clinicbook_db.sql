@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 21, 2026 lúc 03:39 PM
+-- Thời gian đã tạo: Th12 22, 2026 lúc 07:52 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.2.12
 
@@ -56,6 +56,7 @@ CREATE TABLE `appointments` (
   `id` bigint(20) NOT NULL,
   `code` varchar(24) NOT NULL,
   `patient_id` bigint(20) NOT NULL,
+  `relative_id` bigint(20) DEFAULT NULL,
   `doctor_id` bigint(20) NOT NULL,
   `specialty_id` bigint(20) NOT NULL,
   `room_id` bigint(20) NOT NULL,
@@ -74,18 +75,21 @@ CREATE TABLE `appointments` (
 -- Đang đổ dữ liệu cho bảng `appointments`
 --
 
-INSERT INTO `appointments` (`id`, `code`, `patient_id`, `doctor_id`, `specialty_id`, `room_id`, `appointment_date`, `start_time`, `end_time`, `reason`, `status`, `version`, `created_by`, `created_at`, `updated_at`) VALUES
-(1, 'LH-DEMO-001', 1, 1, 1, 1, '2026-12-20', '08:00:00', '08:30:00', 'Lượt khám đã hoàn thành', 'COMPLETED', 4, 8, '2026-12-19 15:00:00', '2026-12-20 08:25:00'),
-(2, 'LH-DEMO-002', 2, 1, 1, 1, '2026-12-21', '08:00:00', '08:30:00', 'Lịch đã check-in tại quầy', 'COMPLETED', 4, 2, '2026-12-19 15:00:00', '2026-12-21 19:48:00'),
-(3, 'LH-DEMO-003', 4, 1, 1, 1, '2026-12-21', '08:30:00', '09:00:00', 'Lịch đã check-in tại quầy', 'CHECKED_IN', 2, 3, '2026-12-19 15:00:00', '2026-12-21 19:24:32'),
-(4, 'LH-DEMO-004', 2, 1, 1, 1, '2026-12-22', '08:00:00', '08:30:00', 'Lịch chờ xác nhận', 'PENDING', 0, 9, '2026-12-19 15:00:00', '2026-12-19 15:00:00'),
-(5, 'LH-DEMO-005', 3, 2, 2, 2, '2026-12-22', '09:00:00', '09:30:00', 'Lịch đã xác nhận', 'CONFIRMED', 1, 2, '2026-12-19 15:00:00', '2026-12-21 19:24:32'),
-(6, 'LH-DEMO-006', 4, 1, 1, 1, '2026-12-22', '08:00:00', '08:30:00', 'Lịch đã hủy trước giờ khám', 'CANCELLED', 1, 2, '2026-12-19 15:00:00', '2026-12-21 19:24:32'),
-(7, 'LH-DEMO-007', 3, 2, 2, 2, '2026-12-20', '08:30:00', '09:00:00', 'Bệnh nhân vắng khi được gọi', 'NO_SHOW', 3, 2, '2026-12-19 15:00:00', '2026-12-20 08:40:00'),
-(8, 'LH-E37E5B7ED7B843B', 1, 1, 1, 1, '2026-12-22', '09:30:00', '10:00:00', 'Đổi giờ kiểm thử', 'CANCELLED', 3, 8, '2026-12-21 19:47:58', '2026-12-21 19:48:01'),
-(9, 'WL-0A22628015', 1, 4, 4, 4, '2026-12-21', '08:00:00', '08:15:00', 'Kiểm thử tiếp đón Walk-in tại quầy', 'COMPLETED', 4, 2, '2026-12-21 20:21:35', '2026-12-21 20:25:07'),
-(10, 'WL-C2C06F0B9C', 1, 4, 4, 4, '2026-12-21', '08:15:00', '08:30:00', 'Kiểm thử tiếp đón Walk-in tại quầy', 'COMPLETED', 4, 2, '2026-12-21 20:25:05', '2026-12-21 20:30:33'),
-(11, 'WL-2B099BD64D', 1, 4, 4, 4, '2026-12-21', '08:30:00', '08:45:00', 'Kiểm thử tiếp đón Walk-in tại quầy', 'CHECKED_IN', 2, 2, '2026-12-21 20:30:32', '2026-12-21 20:30:32');
+INSERT INTO `appointments` (`id`, `code`, `patient_id`, `relative_id`, `doctor_id`, `specialty_id`, `room_id`, `appointment_date`, `start_time`, `end_time`, `reason`, `status`, `version`, `created_by`, `created_at`, `updated_at`) VALUES
+(1, 'LH-DEMO-001', 1, NULL, 1, 1, 1, '2026-12-20', '08:00:00', '08:30:00', 'Lượt khám đã hoàn thành', 'COMPLETED', 4, 8, '2026-12-19 15:00:00', '2026-12-20 08:25:00'),
+(2, 'LH-DEMO-002', 2, NULL, 1, 1, 1, '2026-12-21', '08:00:00', '08:30:00', 'Lịch đã check-in tại quầy', 'COMPLETED', 4, 2, '2026-12-19 15:00:00', '2026-12-21 19:48:00'),
+(3, 'LH-DEMO-003', 4, NULL, 1, 1, 1, '2026-12-21', '08:30:00', '09:00:00', 'Lịch đã check-in tại quầy', 'CHECKED_IN', 2, 3, '2026-12-19 15:00:00', '2026-12-21 19:24:32'),
+(4, 'LH-DEMO-004', 2, NULL, 1, 1, 1, '2026-12-22', '08:00:00', '08:30:00', 'Lịch chờ xác nhận', 'PENDING', 0, 9, '2026-12-19 15:00:00', '2026-12-19 15:00:00'),
+(5, 'LH-DEMO-005', 3, NULL, 2, 2, 2, '2026-12-22', '09:00:00', '09:30:00', 'Lịch đã xác nhận', 'CONFIRMED', 1, 2, '2026-12-19 15:00:00', '2026-12-21 19:24:32'),
+(6, 'LH-DEMO-006', 4, NULL, 1, 1, 1, '2026-12-22', '08:00:00', '08:30:00', 'Lịch đã hủy trước giờ khám', 'CANCELLED', 1, 2, '2026-12-19 15:00:00', '2026-12-21 19:24:32'),
+(7, 'LH-DEMO-007', 3, NULL, 2, 2, 2, '2026-12-20', '08:30:00', '09:00:00', 'Bệnh nhân vắng khi được gọi', 'NO_SHOW', 3, 2, '2026-12-19 15:00:00', '2026-12-20 08:40:00'),
+(8, 'LH-E37E5B7ED7B843B', 1, NULL, 1, 1, 1, '2026-12-22', '09:30:00', '10:00:00', 'Đổi giờ kiểm thử', 'CANCELLED', 3, 8, '2026-12-21 19:47:58', '2026-12-21 19:48:01'),
+(16, 'LH-609039824A', 1, NULL, 1, 1, 1, '2026-12-27', '10:00:00', '10:30:00', 'Admin đổi sang 10:00', 'CANCELLED', 3, 8, '2026-12-23 00:19:33', '2026-12-23 00:19:46'),
+(17, 'WL-A6CE168F9E', 1, NULL, 1, 1, 1, '2026-12-23', '08:00:00', '08:15:00', 'Vòng khám đầy đủ thực tế v4', 'COMPLETED', 5, 2, '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(18, 'WL-C67D1EE539', 2, NULL, 1, 1, 1, '2026-12-23', '08:15:00', '08:30:00', 'Bệnh nhân bỏ về trước khi khám', 'CANCELLED', 3, 2, '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(23, 'LH-E64883F367', 1, NULL, 1, 1, 1, '2026-12-27', '10:00:00', '10:30:00', 'Admin đổi sang 10:00', 'CANCELLED', 3, 8, '2026-12-23 01:45:20', '2026-12-23 01:45:29'),
+(24, 'WL-530E34B530', 1, NULL, 1, 1, 1, '2026-12-23', '08:15:00', '08:30:00', 'Vòng khám đầy đủ thực tế v4', 'COMPLETED', 5, 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29'),
+(25, 'WL-B7C2E094C9', 2, NULL, 1, 1, 1, '2026-12-23', '08:30:00', '08:45:00', 'Bệnh nhân bỏ về trước khi khám', 'CANCELLED', 3, 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -109,7 +113,9 @@ CREATE TABLE `appointment_intakes` (
 --
 
 INSERT INTO `appointment_intakes` (`appointment_id`, `symptoms`, `onset`, `medications`, `allergies`, `ai_consent`, `revision`, `updated_at`) VALUES
-(8, 'Ho khan nhẹ 2 ngày', 'Hôm kia', 'Không', 'Không', 1, 1, '2026-12-21 12:47:58');
+(8, 'Ho khan nhẹ 2 ngày', 'Hôm kia', 'Không', 'Không', 1, 1, '2026-12-21 12:47:58'),
+(16, 'Bé bị ho nhẹ kèm sổ mũi từ sáng hôm qua', 'Sáng hôm qua', 'Chưa dùng thuốc', 'Không', 1, 1, '2026-12-22 17:19:33'),
+(23, 'Bé bị ho nhẹ kèm sổ mũi từ sáng hôm qua', 'Sáng hôm qua', 'Chưa dùng thuốc', 'Không', 1, 1, '2026-12-22 18:45:20');
 
 -- --------------------------------------------------------
 
@@ -158,16 +164,30 @@ INSERT INTO `appointment_logs` (`id`, `appointment_id`, `actor_user_id`, `action
 (24, 2, 4, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-21 19:48:00'),
 (25, 8, 8, 'RESCHEDULED', '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-22\", \"startTime\": \"09:00:00\", \"endTime\": \"09:30:00\", \"status\": \"CONFIRMED\"}', '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-22\", \"startTime\": \"09:30:00\", \"endTime\": \"10:00:00\", \"status\": \"PENDING\"}', '2026-12-21 19:48:01'),
 (26, 8, 8, 'CANCELLED', '{\"status\":\"PENDING\"}', '{\"status\":\"CANCELLED\"}', '2026-12-21 19:48:01'),
-(27, 9, 2, 'CREATED', NULL, '{\"status\":\"CONFIRMED\",\"walkIn\":true}', '2026-12-21 20:21:35'),
-(28, 9, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-21 20:21:36'),
-(29, 10, 2, 'CREATED', NULL, '{\"status\":\"CONFIRMED\",\"walkIn\":true}', '2026-12-21 20:25:05'),
-(30, 10, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-21 20:25:05'),
-(31, 9, 13, 'VISIT_STARTED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"IN_PROGRESS\"}', '2026-12-21 20:25:06'),
-(32, 9, 13, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-21 20:25:07'),
-(33, 11, 2, 'CREATED', NULL, '{\"walkIn\":true,\"status\":\"CONFIRMED\"}', '2026-12-21 20:30:32'),
-(34, 11, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-21 20:30:32'),
-(35, 10, 13, 'VISIT_STARTED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"IN_PROGRESS\"}', '2026-12-21 20:30:33'),
-(36, 10, 13, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-21 20:30:33');
+(47, 16, 8, 'CREATED', NULL, '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-27\", \"startTime\": \"09:00:00\", \"endTime\": \"09:30:00\", \"status\": \"PENDING\"}', '2026-12-23 00:19:33'),
+(48, 16, 1, 'CONFIRMED', '{\"status\":\"PENDING\"}', '{\"status\":\"CONFIRMED\"}', '2026-12-23 00:19:33'),
+(49, 16, 1, 'RESCHEDULED', '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-27\", \"startTime\": \"09:00:00\", \"endTime\": \"09:30:00\", \"status\": \"CONFIRMED\"}', '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-27\", \"startTime\": \"10:00:00\", \"endTime\": \"10:30:00\", \"status\": \"CONFIRMED\"}', '2026-12-23 00:19:33'),
+(50, 16, 1, 'CANCELLED', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CANCELLED\"}', '2026-12-23 00:19:46'),
+(51, 17, 2, 'CREATED', NULL, '{\"status\":\"CONFIRMED\",\"walkIn\":true}', '2026-12-23 00:19:46'),
+(52, 17, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 00:19:46'),
+(53, 18, 2, 'CREATED', NULL, '{\"status\":\"CONFIRMED\",\"walkIn\":true}', '2026-12-23 00:19:46'),
+(54, 18, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 00:19:46'),
+(55, 18, 1, 'CANCELLED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"CANCELLED\"}', '2026-12-23 00:19:46'),
+(56, 17, 4, 'CHECKED_IN', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 00:19:46'),
+(57, 17, 4, 'VISIT_STARTED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"IN_PROGRESS\"}', '2026-12-23 00:19:46'),
+(58, 17, 4, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-23 00:19:46'),
+(73, 23, 8, 'CREATED', NULL, '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-27\", \"startTime\": \"09:00:00\", \"endTime\": \"09:30:00\", \"status\": \"PENDING\"}', '2026-12-23 01:45:20'),
+(74, 23, 1, 'CONFIRMED', '{\"status\":\"PENDING\"}', '{\"status\":\"CONFIRMED\"}', '2026-12-23 01:45:20'),
+(75, 23, 1, 'RESCHEDULED', '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-27\", \"startTime\": \"09:00:00\", \"endTime\": \"09:30:00\", \"status\": \"CONFIRMED\"}', '{\"doctorId\": 1, \"specialtyId\": 1, \"roomId\": 1, \"appointmentDate\": \"2026-12-27\", \"startTime\": \"10:00:00\", \"endTime\": \"10:30:00\", \"status\": \"CONFIRMED\"}', '2026-12-23 01:45:20'),
+(76, 23, 1, 'CANCELLED', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CANCELLED\"}', '2026-12-23 01:45:29'),
+(77, 24, 2, 'CREATED', NULL, '{\"walkIn\":true,\"status\":\"CONFIRMED\"}', '2026-12-23 01:45:29'),
+(78, 24, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 01:45:29'),
+(79, 25, 2, 'CREATED', NULL, '{\"walkIn\":true,\"status\":\"CONFIRMED\"}', '2026-12-23 01:45:29'),
+(80, 25, 2, 'CHECKED_IN', '{\"status\":\"CONFIRMED\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 01:45:29'),
+(81, 25, 1, 'CANCELLED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"CANCELLED\"}', '2026-12-23 01:45:29'),
+(82, 24, 4, 'CHECKED_IN', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 01:45:29'),
+(83, 24, 4, 'VISIT_STARTED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"IN_PROGRESS\"}', '2026-12-23 01:45:29'),
+(84, 24, 4, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -278,7 +298,114 @@ INSERT INTO `audit_logs` (`id`, `actor_user_id`, `action`, `entity_type`, `entit
 (86, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 5, '8bf1ce7a-29ba-4945-bad9-9c9026be8d61', NULL, '2026-12-21 21:37:30'),
 (87, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 5, '1cfafe82-fd2d-4005-b4f1-1fff2bc9f832', NULL, '2026-12-21 21:37:30'),
 (88, 1, 'DOCTOR_SAVE', 'DOCTOR', 1, '3ac69f9a-104f-4cf4-8220-f4d6a176abd7', NULL, '2026-12-21 21:37:30'),
-(89, 1, 'DOCTOR_SAVE', 'DOCTOR', 1, '0ba81fc4-3402-4f2a-8292-454c89302e05', NULL, '2026-12-21 21:37:30');
+(89, 1, 'DOCTOR_SAVE', 'DOCTOR', 1, '0ba81fc4-3402-4f2a-8292-454c89302e05', NULL, '2026-12-21 21:37:30'),
+(90, 1, 'SETTINGS_SAVE', 'SETTINGS', 1, '0285a797-470f-4501-9493-3b3b65e42443', NULL, '2026-12-21 21:52:00'),
+(91, 1, 'SETTINGS_SAVE', 'SETTINGS', 1, '19cbdf5d-b1c1-4a46-86e7-57b5a3f6af85', NULL, '2026-12-21 21:52:10'),
+(92, 1, 'SETTINGS_SAVE', 'SETTINGS', 1, '01f3eda7-df87-4779-93cd-3017e07e5af8', NULL, '2026-12-21 21:55:04'),
+(93, 1, 'SETTINGS_SAVE', 'SETTINGS', 1, 'e1aa42cb-f6d3-4245-8bc2-ec2709eefcfe', NULL, '2026-12-21 22:22:44'),
+(94, 1, 'SCHEDULE_SAVE', 'SCHEDULE', 24, '9ed54335-a814-465f-94e9-48ef3af89160', NULL, '2026-12-22 11:12:54'),
+(95, 8, 'APPOINTMENT_CREATE', 'APPOINTMENT', 12, 'd3f9b907-bb8c-4e0b-b1eb-983f6bdd118f', NULL, '2026-12-22 11:12:54'),
+(96, 1, 'APPOINTMENT_CANCEL', 'APPOINTMENT', 12, 'ea6fa4d2-c75c-4c3d-850f-6064625e2f86', NULL, '2026-12-22 11:12:54'),
+(97, 1, 'SCHEDULE_DISABLE', 'SCHEDULE', 24, '4f874896-71a6-4b2d-8581-e8abecd279ef', NULL, '2026-12-22 11:12:54'),
+(98, 1, 'SCHEDULE_SAVE', 'SCHEDULE', 25, 'a671c043-7c38-458c-ac96-4141770e6817', NULL, '2026-12-22 23:41:46'),
+(99, 1, 'SCHEDULE_SAVE', 'SCHEDULE', 26, '4c42fbae-b48b-4514-a3bc-72711754a253', NULL, '2026-12-22 23:41:46'),
+(100, 8, 'APPOINTMENT_CREATE', 'APPOINTMENT', 13, '9f9ac8d2-1b87-41f7-a9d5-69814b825bcb', NULL, '2026-12-22 23:41:46'),
+(101, 8, 'APPOINTMENT_CREATE', 'APPOINTMENT', 14, '8f3feb4a-ca11-4ea5-8b0c-ad9e9c5b0b39', NULL, '2026-12-22 23:41:46'),
+(102, 2, 'WALKIN_CREATE', 'WALKIN', 8, 'b5ba8c74-4f64-40be-83a0-84dde9400cf4', NULL, '2026-12-22 23:41:47'),
+(103, 4, 'QUEUE_CALL', 'QUEUE', 8, 'b7c7a546-d307-4529-99a9-88a1c36c1c4f', NULL, '2026-12-22 23:41:47'),
+(104, 4, 'VISIT_START', 'VISIT', 5, 'fe7e42cb-2a2c-4e84-8ed0-d2e544bc6e30', NULL, '2026-12-22 23:41:47'),
+(105, 4, 'LAB_CREATE', 'LAB', 5, '31a19670-fe3d-4648-b884-92d09f8c0163', NULL, '2026-12-22 23:41:47'),
+(106, 2, 'INVOICE_GENERATE', 'INVOICE', 4, 'a967c85a-d686-429f-bc7e-74268bf97ec0', NULL, '2026-12-22 23:41:47'),
+(107, 4, 'VISIT_COMPLETE', 'VISIT', 5, '17b58538-4be6-4286-865b-07a5c19e0e1d', NULL, '2026-12-22 23:41:47'),
+(108, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 6, 'e462addf-4020-43cb-acb5-956a8c4e51f8', NULL, '2026-12-22 23:41:47'),
+(109, 4, 'LAB_CANCEL', 'LAB', 5, 'ed12fc6f-f7c1-4aec-a3aa-8e757757ef7e', NULL, '2026-12-22 23:41:47'),
+(110, 8, 'INTAKE_SAVE', 'INTAKE', 13, 'a8ed7e46-6dcb-42fd-bb1e-201b5484e5ad', NULL, '2026-12-22 23:41:47'),
+(111, 1, 'APPOINTMENT_CANCEL', 'APPOINTMENT', 13, 'e8843991-25e5-4c50-b909-7069c55411ad', NULL, '2026-12-22 23:41:47'),
+(112, 1, 'APPOINTMENT_CANCEL', 'APPOINTMENT', 14, 'd8c57b3a-0651-42a9-86bf-d023be260a62', NULL, '2026-12-22 23:41:47'),
+(113, 1, 'SCHEDULE_DISABLE', 'SCHEDULE', 25, '695be243-f425-44fd-8a11-147491f8a365', NULL, '2026-12-22 23:41:47'),
+(114, 1, 'SCHEDULE_DISABLE', 'SCHEDULE', 26, 'd167161b-7b16-400c-a216-543ea267616b', NULL, '2026-12-22 23:41:47'),
+(115, 8, 'RELATIVE_SAVE', 'RELATIVE', 5, '16b0f601-edfa-4d5d-a749-d932f89d16fc', NULL, '2026-12-23 00:19:32'),
+(116, 8, 'APPOINTMENT_CREATE', 'APPOINTMENT', 16, '4d274941-cc6a-4126-8bd6-314f51fdd003', NULL, '2026-12-23 00:19:33'),
+(117, 1, 'APPOINTMENT_CONFIRM', 'APPOINTMENT', 16, 'e49d00ef-9c1c-455d-8e6f-2f95cbdcf072', NULL, '2026-12-23 00:19:33'),
+(118, 1, 'APPOINTMENT_RESCHEDULE', 'APPOINTMENT', 16, 'cf86a646-ff3e-45df-a2ec-44b35d17df6b', NULL, '2026-12-23 00:19:33'),
+(119, 8, 'INTAKE_SAVE', 'INTAKE', 16, 'ae0cae3d-b28d-4d00-b636-d5a44c0bc8cb', NULL, '2026-12-23 00:19:33'),
+(120, 1, 'APPOINTMENT_CANCEL', 'APPOINTMENT', 16, '5ee19159-04b7-49ac-a874-21896dfb33d4', NULL, '2026-12-23 00:19:46'),
+(121, 8, 'RELATIVE_DELETE', 'RELATIVE', 5, 'e792de17-51fc-410e-91b5-9a97db3a2b0a', NULL, '2026-12-23 00:19:46'),
+(122, 2, 'WALKIN_CREATE', 'WALKIN', 9, 'a6354c6f-5f1d-440a-84e1-7b79cedb3b1a', NULL, '2026-12-23 00:19:46'),
+(123, 2, 'WALKIN_CREATE', 'WALKIN', 10, 'c0027825-5a90-4818-9e8f-b3af2a513e40', NULL, '2026-12-23 00:19:46'),
+(124, 1, 'QUEUE_CANCEL', 'QUEUE', 10, 'd48895ec-e0af-4a2a-b485-0539c44033c1', NULL, '2026-12-23 00:19:46'),
+(125, 4, 'QUEUE_CALL', 'QUEUE', 9, 'e14903e1-5e1c-46ee-81d2-26686801e368', NULL, '2026-12-23 00:19:46'),
+(126, 4, 'QUEUE_REQUEUE', 'QUEUE', 9, 'aba44b3e-95ec-47f0-a925-ec5e59d43cbf', NULL, '2026-12-23 00:19:46'),
+(127, 4, 'QUEUE_CALL', 'QUEUE', 9, '42f45858-7c25-445a-b8c0-e4bea2ebef77', NULL, '2026-12-23 00:19:46'),
+(128, 4, 'VISIT_START', 'VISIT', 6, '13c9ee2b-5d9c-4225-8b90-5c507d0f8df2', NULL, '2026-12-23 00:19:46'),
+(129, 4, 'VISIT_SAVE', 'VISIT', 6, '6504fb1f-537b-4405-82f7-ab49fa3e480c', NULL, '2026-12-23 00:19:46'),
+(130, 4, 'LAB_CREATE', 'LAB', 6, '8ecfd0f0-0236-4209-b2a8-82bc7c881b92', NULL, '2026-12-23 00:19:46'),
+(131, 4, 'LAB_CREATE', 'LAB', 7, '6900d088-e851-4934-ae2b-07049fa064e8', NULL, '2026-12-23 00:19:46'),
+(132, 1, 'LAB_CANCEL', 'LAB', 7, '03610986-3b14-4326-a7cc-1ee77a40660e', NULL, '2026-12-23 00:19:46'),
+(133, 7, 'LAB_ACCEPT', 'LAB', 6, '32963d09-24ff-42fa-8036-1a6eef678ea5', NULL, '2026-12-23 00:19:46'),
+(134, 7, 'LAB_COMPLETE', 'LAB', 6, '78078f73-4e82-45af-94f3-20086a026a78', NULL, '2026-12-23 00:19:46'),
+(135, 4, 'VISIT_COMPLETE', 'VISIT', 6, 'd1a61925-2420-49c3-b516-40df1d4dbf90', NULL, '2026-12-23 00:19:46'),
+(136, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 7, '3f62e791-d3e9-4cb0-b6ea-e9ee9308bcda', NULL, '2026-12-23 00:19:46'),
+(137, 2, 'INVOICE_PAY', 'INVOICE', 5, 'a9f991ca-076c-49a0-8002-97b8cd698606', NULL, '2026-12-23 00:19:46'),
+(138, 8, 'REVIEW_CREATE', 'REVIEW', 4, '269d997c-645d-4d60-9077-e9bfa3087d98', NULL, '2026-12-23 00:19:46'),
+(142, 1, 'QUEUE_CHECK_IN', 'QUEUE', 11, 'c566a107-68cd-4daf-a3c7-620c738ecebb', NULL, '2026-12-23 00:26:33'),
+(146, 1, 'QUEUE_CHECK_IN', 'QUEUE', 12, '2d7b8d10-4840-4382-bcad-713b3f50acd8', NULL, '2026-12-23 00:26:58'),
+(147, 4, 'QUEUE_CALL', 'QUEUE', 12, 'bb4aada0-4243-4b18-b4a2-af6fc59053c1', NULL, '2026-12-23 00:26:58'),
+(148, 4, 'VISIT_START', 'VISIT', 7, 'b1b0507f-6059-4f67-9f7b-039fcfaf5d3a', NULL, '2026-12-23 00:26:58'),
+(149, 4, 'LAB_CREATE', 'LAB', 8, 'd7279685-98de-4ec1-aa6d-e481a538ce3b', NULL, '2026-12-23 00:26:58'),
+(150, 7, 'LAB_ACCEPT', 'LAB', 8, 'b1e24428-be4f-4dd9-a5a4-56e8c9362717', NULL, '2026-12-23 00:26:58'),
+(151, 7, 'LAB_COMPLETE', 'LAB', 8, '883af6d5-9049-4470-8047-f38f1e1ed2d9', NULL, '2026-12-23 00:26:58'),
+(152, 4, 'VISIT_SAVE', 'VISIT', 7, 'b60bed87-093b-41b9-bd7d-7fe0e34b2962', NULL, '2026-12-23 00:26:58'),
+(153, 4, 'VISIT_COMPLETE', 'VISIT', 7, '1845adef-8f08-4bc8-b696-8aaf8ecbb54d', NULL, '2026-12-23 00:26:58'),
+(154, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 8, 'c20df110-1dbf-410b-bd06-fe0814f439ff', NULL, '2026-12-23 00:26:58'),
+(155, 2, 'INVOICE_PAY', 'INVOICE', 6, '3abca792-5923-444e-bb75-87ddd6400d0f', NULL, '2026-12-23 00:26:58'),
+(156, 1, 'INVOICE_REFUND', 'INVOICE', 6, '96177866-c39c-40be-9ee9-985347689888', NULL, '2026-12-23 00:26:58'),
+(160, 1, 'QUEUE_CHECK_IN', 'QUEUE', 13, 'dbdcf835-c9f0-49bc-9e04-9df69f17c048', NULL, '2026-12-23 00:28:08'),
+(161, 4, 'QUEUE_CALL', 'QUEUE', 13, 'e92b6562-2add-4c57-b8de-ba303a454551', NULL, '2026-12-23 00:28:08'),
+(162, 4, 'VISIT_START', 'VISIT', 8, '278cfa8a-3a37-4286-bba9-3d48ec0e6f14', NULL, '2026-12-23 00:28:08'),
+(163, 4, 'LAB_CREATE', 'LAB', 9, 'b37ead2f-b2a9-4647-8a7e-146132fbcbfd', NULL, '2026-12-23 00:28:08'),
+(164, 7, 'LAB_ACCEPT', 'LAB', 9, '3ab965b7-4b6b-4071-b556-ef17ddc0cfe5', NULL, '2026-12-23 00:28:08'),
+(165, 7, 'LAB_COMPLETE', 'LAB', 9, '940fb172-44b6-4394-8558-a0bf9473c366', NULL, '2026-12-23 00:28:08'),
+(166, 4, 'VISIT_SAVE', 'VISIT', 8, '63e14bf1-a89f-4e3d-bf96-25be61e477a7', NULL, '2026-12-23 00:28:08'),
+(167, 4, 'VISIT_COMPLETE', 'VISIT', 8, '278056a0-b3d2-4ca5-aeee-0f7013f0fed6', NULL, '2026-12-23 00:28:08'),
+(168, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 9, '872a4c10-794c-4bd7-aa39-502baf531092', NULL, '2026-12-23 00:28:08'),
+(169, 2, 'INVOICE_PAY', 'INVOICE', 7, '615ca4f3-02b8-4bcc-a118-e5a6a6d387d9', NULL, '2026-12-23 00:28:08'),
+(170, 1, 'INVOICE_REFUND', 'INVOICE', 7, '3f201b0c-7c90-42fa-b27b-b5e520271734', NULL, '2026-12-23 00:28:08'),
+(174, 1, 'QUEUE_CHECK_IN', 'QUEUE', 14, '85ef885a-3aef-4ece-88a5-e701521564aa', NULL, '2026-12-23 00:31:38'),
+(175, 4, 'QUEUE_CALL', 'QUEUE', 14, '8e9c02a2-a570-4fe1-8749-230828d0e249', NULL, '2026-12-23 00:31:38'),
+(176, 4, 'VISIT_START', 'VISIT', 9, '459116e4-43ff-452d-8819-00c73a4d8c9b', NULL, '2026-12-23 00:31:38'),
+(177, 4, 'LAB_CREATE', 'LAB', 10, 'b217c964-0188-42af-b904-a7edd6181108', NULL, '2026-12-23 00:31:38'),
+(178, 7, 'LAB_ACCEPT', 'LAB', 10, 'a09d549c-1fe9-4ff3-b8f7-3990eb75f486', NULL, '2026-12-23 00:31:38'),
+(179, 7, 'LAB_COMPLETE', 'LAB', 10, 'd8f9a18e-32cb-404c-822a-fb5c927e65d7', NULL, '2026-12-23 00:31:38'),
+(180, 4, 'VISIT_SAVE', 'VISIT', 9, 'b99fc134-a841-4232-9f14-5b90a250a0ef', NULL, '2026-12-23 00:31:38'),
+(181, 4, 'VISIT_COMPLETE', 'VISIT', 9, 'f3b5f4a4-4f51-42d9-97de-fd79ad628491', NULL, '2026-12-23 00:31:38'),
+(182, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 10, 'abb0aaba-e30c-4fec-a7ef-9425b4c7c567', NULL, '2026-12-23 00:31:38'),
+(183, 2, 'INVOICE_PAY', 'INVOICE', 8, 'cddb4f15-c49e-486e-a999-e2719b5303dd', NULL, '2026-12-23 00:31:38'),
+(184, 1, 'INVOICE_REFUND', 'INVOICE', 8, '5adcaa8e-a222-46ab-bef8-91ea732ee47e', NULL, '2026-12-23 00:31:38'),
+(185, 8, 'RELATIVE_SAVE', 'RELATIVE', 10, '25b4d30e-16a0-45ea-9d93-8c37ba7ad4be', NULL, '2026-12-23 01:45:20'),
+(186, 8, 'APPOINTMENT_CREATE', 'APPOINTMENT', 23, 'e8560eb3-91c8-45d6-92b2-533cf8275943', NULL, '2026-12-23 01:45:20'),
+(187, 1, 'APPOINTMENT_CONFIRM', 'APPOINTMENT', 23, '63ca05cb-e7f1-4c45-8615-8648dfd40b81', NULL, '2026-12-23 01:45:20'),
+(188, 1, 'APPOINTMENT_RESCHEDULE', 'APPOINTMENT', 23, '4acccf8a-e96e-47f4-a8a7-e8d358582921', NULL, '2026-12-23 01:45:20'),
+(189, 8, 'INTAKE_SAVE', 'INTAKE', 23, '0e393464-dde1-4fd0-9dfe-914c0b3bd06f', NULL, '2026-12-23 01:45:20'),
+(190, 1, 'APPOINTMENT_CANCEL', 'APPOINTMENT', 23, '6190a9e4-675e-44ec-b620-24c9e5004e5a', NULL, '2026-12-23 01:45:29'),
+(191, 8, 'RELATIVE_DELETE', 'RELATIVE', 10, 'f58704e5-c2f2-4f7b-9166-88d9b28bca46', NULL, '2026-12-23 01:45:29'),
+(192, 2, 'WALKIN_CREATE', 'WALKIN', 15, '52335139-a471-48f9-ad2e-72d5e4ff0dd8', NULL, '2026-12-23 01:45:29'),
+(193, 2, 'WALKIN_CREATE', 'WALKIN', 16, 'fc789247-4451-4e4b-bdf8-c1fb95f7a1ae', NULL, '2026-12-23 01:45:29'),
+(194, 1, 'QUEUE_CANCEL', 'QUEUE', 16, '0ec7b38b-e091-48f1-9166-5d9589f1f435', NULL, '2026-12-23 01:45:29'),
+(195, 4, 'QUEUE_CALL', 'QUEUE', 15, '5f377201-fbd1-440c-b8ad-8801e537012e', NULL, '2026-12-23 01:45:29'),
+(196, 4, 'QUEUE_REQUEUE', 'QUEUE', 15, 'fe39ffc4-c3ad-43d7-9e4b-8ebc37427a16', NULL, '2026-12-23 01:45:29'),
+(197, 4, 'QUEUE_CALL', 'QUEUE', 15, '4a41f589-a04f-4128-bd6f-c382de015177', NULL, '2026-12-23 01:45:29'),
+(198, 4, 'VISIT_START', 'VISIT', 10, '334f2123-41d4-4a7b-9892-4c7faedd7ef5', NULL, '2026-12-23 01:45:29'),
+(199, 4, 'VISIT_SAVE', 'VISIT', 10, 'bb65fd6b-3dce-4fc0-b0a9-c95c89f353fc', NULL, '2026-12-23 01:45:29'),
+(200, 4, 'LAB_CREATE', 'LAB', 11, '561cfb18-6e75-44a0-add1-016168a233eb', NULL, '2026-12-23 01:45:29'),
+(201, 4, 'LAB_CREATE', 'LAB', 12, 'a3ab9c40-85b8-451a-bcf0-c3696785ffc6', NULL, '2026-12-23 01:45:29'),
+(202, 1, 'LAB_CANCEL', 'LAB', 12, '261bd064-197e-46b8-bb01-09a1cceec5df', NULL, '2026-12-23 01:45:29'),
+(203, 7, 'LAB_ACCEPT', 'LAB', 11, '71f7027a-b117-47bc-9b09-9c7ea6156305', NULL, '2026-12-23 01:45:29'),
+(204, 7, 'LAB_COMPLETE', 'LAB', 11, '6803a493-c94b-4d43-be0b-480c37649485', NULL, '2026-12-23 01:45:29'),
+(205, 4, 'VISIT_COMPLETE', 'VISIT', 10, 'd8115546-a3cd-4165-9e4f-913213e3ce24', NULL, '2026-12-23 01:45:29'),
+(206, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 11, '911c98f9-32be-4545-a216-3eb642dac76a', NULL, '2026-12-23 01:45:29'),
+(207, 2, 'INVOICE_PAY', 'INVOICE', 9, 'e9eaa707-e3f3-40eb-b18b-86ea9b6c68af', NULL, '2026-12-23 01:45:29'),
+(208, 8, 'REVIEW_CREATE', 'REVIEW', 5, '91bcfc04-e194-433c-a20e-558af3071bd1', NULL, '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -299,7 +426,7 @@ CREATE TABLE `clinic_settings` (
 --
 
 INSERT INTO `clinic_settings` (`setting_key`, `setting_value`, `label`, `updated_by`, `updated_at`) VALUES
-('ai_model', 'gemini-3.5-flash-lite', 'Mô hình AI Chat (VD: gemini-3.5-flash-lite hoặc gpt-4.1-mini)', NULL, '2026-12-21 21:19:34'),
+('ai_model', 'gemini-3.5-flash-lite', 'Mô hình AI Chat (VD: gemini-2.5-flash hoặc gpt-4.1-mini)', 1, '2026-12-21 22:22:43'),
 ('ai_provider', 'auto', 'Nhà cung cấp AI Chat (auto / gemini / openai)', NULL, '2026-12-21 21:19:34'),
 ('bank_account', '0123456789', 'Số tài khoản nhận viện phí', 1, '2026-12-21 20:00:05'),
 ('bank_code', 'VCB', 'Mã ngân hàng VietQR (VD: VCB, MB, TCB, BIDV)', 1, '2026-12-21 20:00:05'),
@@ -307,8 +434,8 @@ INSERT INTO `clinic_settings` (`setting_key`, `setting_value`, `label`, `updated
 ('clinic_address', '123 Nguyễn Văn Cừ, Quận 5, TP. Hồ Chí Minh', 'Địa chỉ phòng khám', 1, '2026-12-21 20:00:05'),
 ('clinic_name', 'Phòng khám Đa khoa ClinicBook', 'Tên phòng khám', 1, '2026-12-21 20:00:05'),
 ('clinic_phone', '1900 6868', 'Hotline hỗ trợ', 1, '2026-12-21 20:00:05'),
-('gemini_api_key', '', 'Google Gemini API Key (bắt đầu bằng AIza... - nhập để bật Chat AI)', 1, '2026-12-21 21:37:28'),
-('openai_api_key', '', 'OpenAI API Key (bắt đầu bằng sk-... - tùy chọn thay thế Gemini)', NULL, '2026-12-21 21:19:34'),
+('gemini_api_key', '', 'Google Gemini API Key (bắt đầu bằng AIza... - nhập để bật Chat AI)', 1, '2026-12-21 21:52:00'),
+('openai_api_key', '', 'OpenAI API Key (bắt đầu bằng sk-... - tùy chọn thay thế Gemini)', 1, '2026-12-21 21:52:10'),
 ('slot_duration_minutes', '30', 'Thời lượng mỗi khung giờ khám (phút)', 1, '2026-12-21 20:00:05'),
 ('smtp_from', '', 'Email người gửi hiển thị (From)', NULL, '2026-12-21 21:19:34'),
 ('smtp_host', '', 'Máy chủ SMTP Email (VD: smtp.gmail.com, để trống nếu tắt)', NULL, '2026-12-21 21:19:34'),
@@ -375,8 +502,8 @@ CREATE TABLE `doctor_reviews` (
 
 INSERT INTO `doctor_reviews` (`id`, `appointment_id`, `doctor_id`, `patient_id`, `rating`, `comment`, `created_at`) VALUES
 (1, 1, 1, 1, 5, 'Bác sĩ Minh tư vấn rất kỹ, giải thích dễ hiểu và đúng giờ hẹn.', '2026-12-21 20:00:04'),
-(2, 9, 4, 1, 5, 'Bác sĩ Tuấn khám rất kỹ và tận tình!', '2026-12-21 20:25:07'),
-(3, 10, 4, 1, 5, 'Bác sĩ Tuấn khám rất kỹ và tận tình!', '2026-12-21 20:30:34');
+(4, 17, 1, 1, 5, 'Quy trình khám rất logic và nhanh chóng!', '2026-12-23 00:19:46'),
+(5, 24, 1, 1, 5, 'Quy trình khám rất logic và nhanh chóng!', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -423,7 +550,47 @@ INSERT INTO `doctor_schedules` (`id`, `doctor_id`, `room_id`, `work_date`, `star
 (20, 5, 5, '2026-12-28', '08:00:00', '12:00:00', 1, '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
 (21, 5, 5, '2026-12-29', '08:00:00', '12:00:00', 1, '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
 (22, 5, 5, '2026-12-30', '08:00:00', '12:00:00', 1, '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
-(23, 5, 5, '2026-12-31', '08:00:00', '12:00:00', 1, '2026-12-21 20:25:07', '2026-12-21 20:25:07');
+(23, 5, 5, '2026-12-31', '08:00:00', '12:00:00', 1, '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
+(24, 1, 1, '2026-12-28', '08:00:00', '12:00:00', 0, '2026-12-22 11:12:54', '2026-12-22 11:12:54'),
+(25, 1, 1, '2026-12-29', '08:00:00', '12:00:00', 0, '2026-12-22 23:41:46', '2026-12-22 23:41:47'),
+(26, 2, 2, '2026-12-29', '08:00:00', '12:00:00', 0, '2026-12-22 23:41:46', '2026-12-22 23:41:47'),
+(27, 2, 2, '2026-12-23', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(28, 3, 3, '2026-12-23', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(29, 4, 4, '2026-12-23', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(30, 1, 1, '2026-12-23', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(31, 2, 2, '2026-12-23', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(32, 3, 3, '2026-12-23', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(33, 4, 4, '2026-12-23', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(34, 5, 5, '2026-12-23', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(35, 1, 1, '2026-12-24', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(36, 2, 2, '2026-12-24', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(37, 4, 4, '2026-12-24', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(38, 1, 1, '2026-12-24', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(39, 2, 2, '2026-12-24', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(40, 3, 3, '2026-12-24', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(41, 4, 4, '2026-12-24', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(42, 5, 5, '2026-12-24', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(43, 1, 1, '2026-12-25', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(44, 2, 2, '2026-12-25', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(45, 3, 3, '2026-12-25', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(46, 4, 4, '2026-12-25', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(47, 1, 1, '2026-12-25', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(48, 2, 2, '2026-12-25', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(49, 3, 3, '2026-12-25', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(50, 4, 4, '2026-12-25', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(51, 5, 5, '2026-12-25', '13:30:00', '17:30:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(52, 1, 1, '2026-12-26', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(53, 2, 2, '2026-12-26', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(54, 3, 3, '2026-12-26', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(55, 4, 4, '2026-12-26', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(56, 1, 1, '2026-12-27', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(57, 2, 2, '2026-12-27', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(58, 3, 3, '2026-12-27', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(59, 4, 4, '2026-12-27', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(60, 5, 5, '2026-12-27', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(61, 2, 2, '2026-12-28', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(62, 3, 3, '2026-12-28', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42'),
+(63, 4, 4, '2026-12-28', '08:00:00', '12:00:00', 1, '2026-12-23 00:10:42', '2026-12-23 00:10:42');
 
 -- --------------------------------------------------------
 
@@ -455,8 +622,8 @@ CREATE TABLE `invoices` (
 
 INSERT INTO `invoices` (`id`, `code`, `appointment_id`, `patient_id`, `consultation_fee`, `lab_fee`, `medicine_fee`, `total_amount`, `payment_method`, `status`, `paid_by`, `paid_at`, `notes`, `created_at`, `updated_at`) VALUES
 (1, 'HD-DEMO-001', 1, 1, 250000, 120000, 50000, 420000, 'BANK_QR', 'PAID', 2, '2026-12-20 20:00:04', 'Thanh toán chuyển khoản VietQR tại quầy', '2026-12-21 20:00:04', '2026-12-21 20:00:04'),
-(2, 'HD-73B614EE0F', 9, 1, 280000, 120000, 27000, 427000, 'BANK_QR', 'PAID', 2, '2026-12-21 20:25:07', 'Đã nhận chuyển khoản VietQR', '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
-(3, 'HD-1A5D20D80F', 10, 1, 280000, 120000, 27000, 427000, 'BANK_QR', 'PAID', 2, '2026-12-21 20:30:34', 'Đã nhận chuyển khoản VietQR', '2026-12-21 20:30:33', '2026-12-21 20:30:34');
+(5, 'HD-5B6A35EE6A', 17, 1, 250000, 120000, 12000, 382000, 'BANK_QR', 'PAID', 2, '2026-12-23 00:19:46', 'Thu đủ qua VietQR', '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(9, 'HD-3225369C2B', 24, 1, 250000, 120000, 12000, 382000, 'BANK_QR', 'PAID', 2, '2026-12-23 01:45:29', 'Thu đủ qua VietQR', '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -483,8 +650,10 @@ CREATE TABLE `lab_orders` (
 INSERT INTO `lab_orders` (`id`, `visit_id`, `lab_test_id`, `assigned_to`, `status`, `instructions`, `cancellation_reason`, `created_at`, `updated_at`) VALUES
 (1, 1, 1, 7, 'COMPLETED', 'Nhập báo cáo giả lập.', NULL, '2026-12-20 08:10:00', '2026-12-20 09:00:00'),
 (2, 1, 2, NULL, 'PENDING', 'Yêu cầu đang chờ tiếp nhận.', NULL, '2026-12-20 08:10:00', '2026-12-20 08:10:00'),
-(3, 3, 1, 7, 'COMPLETED', 'Công thức máu kiểm tra bạch cầu', NULL, '2026-12-21 20:25:06', '2026-12-21 20:25:07'),
-(4, 4, 1, 7, 'COMPLETED', 'Công thức máu kiểm tra bạch cầu', NULL, '2026-12-21 20:30:33', '2026-12-21 20:30:33');
+(6, 6, 1, 7, 'COMPLETED', 'Tổng phân tích tế bào máu', NULL, '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(7, 6, 2, NULL, 'CANCELLED', 'XN hủy bởi Admin', 'Admin hủy phiếu dư', '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(11, 10, 1, 7, 'COMPLETED', 'Tổng phân tích tế bào máu', NULL, '2026-12-23 01:45:29', '2026-12-23 01:45:29'),
+(12, 10, 2, NULL, 'CANCELLED', 'XN hủy bởi Admin', 'Admin hủy phiếu dư', '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -508,8 +677,8 @@ CREATE TABLE `lab_results` (
 
 INSERT INTO `lab_results` (`id`, `lab_order_id`, `reported_by`, `result_text`, `reported_at`, `created_at`, `updated_at`) VALUES
 (1, 1, 7, 'Kết quả minh họa phục vụ kiểm thử luồng gửi nhận.', '2026-12-20 09:00:00', '2026-12-20 09:00:00', '2026-12-20 09:00:00'),
-(2, 3, 7, 'WBC 7.4 G/L, HGB 13.8 g/dL (Trong giới hạn bình thường)', '2026-12-21 20:25:07', '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
-(3, 4, 7, 'WBC 7.4 G/L, HGB 13.8 g/dL (Trong giới hạn bình thường)', '2026-12-21 20:30:33', '2026-12-21 20:30:33', '2026-12-21 20:30:33');
+(4, 6, 7, 'WBC 7.4 G/L; HGB 13.8 g/dL (Bình thường)', '2026-12-23 00:19:46', '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(8, 11, 7, 'WBC 7.4 G/L; HGB 13.8 g/dL (Bình thường)', '2026-12-23 01:45:29', '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -566,12 +735,12 @@ CREATE TABLE `medicines` (
 --
 
 INSERT INTO `medicines` (`id`, `code`, `name`, `unit`, `default_dosage`, `unit_price`, `stock_qty`, `is_active`, `created_at`, `updated_at`) VALUES
-(1, 'TH-PARA500', 'Paracetamol 500mg', 'Viên', 'Uống 1 viên x 3 lần/ngày sau ăn khi sốt > 38.5°C', 2000, 490, 1, '2026-12-21 20:00:03', '2026-12-21 21:37:30'),
+(1, 'TH-PARA500', 'Paracetamol 500mg', 'Viên', 'Uống 1 viên x 3 lần/ngày sau ăn khi sốt > 38.5°C', 2000, 500, 1, '2026-12-21 20:00:03', '2026-12-23 01:52:07'),
 (2, 'TH-AMOX500', 'Amoxicillin 500mg', 'Viên', 'Uống 1 viên x 3 lần/ngày sau ăn trong 5 ngày', 4500, 300, 1, '2026-12-21 20:00:03', '2026-12-21 20:00:03'),
 (3, 'TH-VITC500', 'Vitamin C 500mg', 'Viên', 'Uống 1 viên/ngày vào buổi sáng sau ăn', 3000, 400, 1, '2026-12-21 20:00:03', '2026-12-21 20:00:03'),
 (4, 'TH-OMEP20', 'Omeprazole 20mg', 'Viên', 'Uống 1 viên trước ăn sáng 30 phút', 5000, 250, 1, '2026-12-21 20:00:03', '2026-12-21 20:00:03'),
 (5, 'TH-CETI10', 'Cetirizine 10mg', 'Viên', 'Uống 1 viên/ngày vào buổi tối', 3500, 350, 1, '2026-12-21 20:00:03', '2026-12-21 20:00:03'),
-(6, 'TH-AMLO5', 'Amlodipine 5mg', 'Viên', 'Uống 1 viên/ngày vào buổi sáng theo chỉ định', 6000, 200, 1, '2026-12-21 20:00:03', '2026-12-21 20:00:03'),
+(6, 'TH-AMLO5', 'Amlodipine 5mg', 'Viên', 'Uống 1 viên/ngày vào buổi sáng theo chỉ định', 6000, 200, 1, '2026-12-21 20:00:03', '2026-12-23 00:10:41'),
 (7, 'TH-ORESOL', 'Oresol gói pha uống', 'Gói', 'Pha 1 gói với 200ml nước sôi để nguội, uống từng ngụm', 4000, 300, 1, '2026-12-21 20:00:03', '2026-12-21 20:00:03');
 
 -- --------------------------------------------------------
@@ -645,7 +814,145 @@ INSERT INTO `notifications` (`id`, `user_id`, `event_type`, `title`, `message`, 
 (46, 9, 'PASSWORD_RESET_RESOLVED', 'Mật khẩu của bạn đã được đặt lại', 'Quản trị viên đã cấp lại mật khẩu cho tài khoản patient2. Hãy đổi mật khẩu sau khi đăng nhập.', '{}', 0, NULL, '2026-12-21 21:37:29'),
 (47, 9, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-21 21:37:30'),
 (48, 9, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-21 21:37:30'),
-(49, 9, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-21 21:37:30');
+(49, 9, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-21 21:37:30'),
+(50, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-96A53271B7', 'Có lịch đặt khám ngày 2026-12-28 lúc 08:00.', '{}', 0, NULL, '2026-12-22 11:12:54'),
+(51, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-96A53271B7', 'Có lịch đặt khám ngày 2026-12-28 lúc 08:00.', '{}', 0, NULL, '2026-12-22 11:12:54'),
+(52, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-96A53271B7', 'Có lịch đặt khám ngày 2026-12-28 lúc 08:00.', '{}', 0, NULL, '2026-12-22 11:12:54'),
+(53, 8, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-22 11:12:54'),
+(54, 4, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-22 11:12:54'),
+(55, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-CA2CF5B3F8', 'Có lịch đặt khám ngày 2026-12-29 lúc 09:00.', '{}', 0, NULL, '2026-12-22 23:41:46'),
+(56, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-CA2CF5B3F8', 'Có lịch đặt khám ngày 2026-12-29 lúc 09:00.', '{}', 0, NULL, '2026-12-22 23:41:46'),
+(57, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-CA2CF5B3F8', 'Có lịch đặt khám ngày 2026-12-29 lúc 09:00.', '{}', 0, NULL, '2026-12-22 23:41:46'),
+(58, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7D0BC63513', 'Có lịch đặt khám ngày 2026-12-29 lúc 09:00.', '{}', 0, NULL, '2026-12-22 23:41:46'),
+(59, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7D0BC63513', 'Có lịch đặt khám ngày 2026-12-29 lúc 09:00.', '{}', 0, NULL, '2026-12-22 23:41:46'),
+(60, 5, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7D0BC63513', 'Có lịch đặt khám ngày 2026-12-29 lúc 09:00.', '{}', 0, NULL, '2026-12-22 23:41:46'),
+(61, 9, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #1', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(62, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #1', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(63, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #5', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(64, 9, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(65, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(66, 9, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(67, 8, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(68, 4, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(69, 8, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(70, 5, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-22 23:41:47'),
+(71, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-609039824A', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(72, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-609039824A', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(73, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-609039824A', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(74, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-609039824A', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(75, 8, 'APPOINTMENT_UPDATED', 'Lịch khám đã được xác nhận', 'Lịch khám của bạn đã được lễ tân xác nhận. Vui lòng đến đúng giờ hẹn.', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(76, 4, 'APPOINTMENT_UPDATED', 'Lịch khám đã được xác nhận', 'Lịch khám của bạn đã được lễ tân xác nhận. Vui lòng đến đúng giờ hẹn.', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(77, 8, 'APPOINTMENT_UPDATED', 'Lịch khám đã được đổi giờ', 'Lịch khám đã chuyển sang 2026-12-27 lúc 10:00 (đã xác nhận).', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(78, 4, 'APPOINTMENT_UPDATED', 'Lịch khám đã được đổi giờ', 'Lịch khám đã chuyển sang 2026-12-27 lúc 10:00 (đã xác nhận).', '{}', 0, NULL, '2026-12-23 00:19:33'),
+(79, 8, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(80, 4, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(81, 8, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #1', 'Bạn đã được cấp số thứ tự #1. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(82, 4, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #1', 'Bạn đã được cấp số thứ tự #1. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(83, 9, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #2', 'Bạn đã được cấp số thứ tự #2. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(84, 4, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #2', 'Bạn đã được cấp số thứ tự #2. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(85, 9, 'APPOINTMENT_CANCELLED', 'Đã hủy phiếu chờ', 'Phiếu thứ tự chờ khám của bạn đã được hủy theo yêu cầu tại quầy.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(86, 4, 'APPOINTMENT_CANCELLED', 'Đã hủy phiếu chờ', 'Phiếu thứ tự chờ khám của bạn đã được hủy theo yêu cầu tại quầy.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(87, 8, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #1', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(88, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #1', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(89, 8, 'QUEUE_UPDATED', 'Đưa lại vào hàng đợi · Số #3', 'Bạn đã được cấp lại số #3 cuối hàng đợi. Vui lòng chú ý khi được gọi tên.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(90, 4, 'QUEUE_UPDATED', 'Đưa lại vào hàng đợi · Số #3', 'Bạn đã được cấp lại số #3 cuối hàng đợi. Vui lòng chú ý khi được gọi tên.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(91, 8, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #3', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(92, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #3', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(93, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #6', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(94, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #7', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(95, 8, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #6', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(96, 4, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #6', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(97, 8, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(98, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(99, 1, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #6. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(100, 2, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #6. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(101, 3, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #6. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(102, 8, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(103, 8, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-5B6A35EE6A', 'Thanh toán 382.000đ thành công.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(104, 4, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-5B6A35EE6A', 'Thanh toán 382.000đ thành công.', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(105, 4, 'REVIEW_CREATED', 'Đánh giá mới (5★)', 'Quy trình khám rất logic và nhanh chóng!', '{}', 0, NULL, '2026-12-23 00:19:46'),
+(107, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7B0D93F01F', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 00:26:33'),
+(108, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7B0D93F01F', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 00:26:33'),
+(109, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7B0D93F01F', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 00:26:33'),
+(110, 13, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7B0D93F01F', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 00:26:33'),
+(112, 13, 'PATIENT_CHECKED_IN', 'Đã Check-in · Số thứ tự #1', 'Bạn đã được cấp số thứ tự #1. Vui lòng chờ gọi tên tại sảnh.', '{}', 0, NULL, '2026-12-23 00:26:33'),
+(114, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-1844E365C4', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 00:26:57'),
+(115, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-1844E365C4', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 00:26:57'),
+(116, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-1844E365C4', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 00:26:57'),
+(117, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-1844E365C4', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 00:26:57'),
+(119, 4, 'PATIENT_CHECKED_IN', 'Đã Check-in · Số thứ tự #4', 'Bạn đã được cấp số thứ tự #4. Vui lòng chờ gọi tên tại sảnh.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(121, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #4', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(122, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #8', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(124, 4, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #8', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(126, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(127, 1, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #7. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(128, 2, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #7. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(129, 3, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #7. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(132, 4, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-5201A53039', 'Thanh toán 378.000đ thành công.', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(134, 4, 'INVOICE_REFUNDED', 'Đã hoàn tiền hóa đơn HD-5201A53039', 'Hóa đơn của bạn đã được hoàn tiền. Lý do: Hoàn tiền kiểm thử R2', '{}', 0, NULL, '2026-12-23 00:26:58'),
+(136, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-862C5D936D', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(137, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-862C5D936D', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(138, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-862C5D936D', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(139, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-862C5D936D', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:00.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(141, 4, 'PATIENT_CHECKED_IN', 'Đã Check-in · Số thứ tự #5', 'Bạn đã được cấp số thứ tự #5. Vui lòng chờ gọi tên tại sảnh.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(143, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #5', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(144, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #9', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(146, 4, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #9', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(148, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(149, 1, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #8. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(150, 2, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #8. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(151, 3, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #8. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(154, 4, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-E61A896438', 'Thanh toán 378.000đ thành công.', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(156, 4, 'INVOICE_REFUNDED', 'Đã hoàn tiền hóa đơn HD-E61A896438', 'Hóa đơn của bạn đã được hoàn tiền. Lý do: Hoàn tiền kiểm thử R2', '{}', 0, NULL, '2026-12-23 00:28:08'),
+(158, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-B596886633', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:30.', '{}', 0, NULL, '2026-12-23 00:31:37'),
+(159, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-B596886633', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:30.', '{}', 0, NULL, '2026-12-23 00:31:37'),
+(160, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-B596886633', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:30.', '{}', 0, NULL, '2026-12-23 00:31:37'),
+(161, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-B596886633', 'Có lịch đặt khám ngày 2026-12-23 lúc 09:30.', '{}', 0, NULL, '2026-12-23 00:31:37'),
+(163, 4, 'PATIENT_CHECKED_IN', 'Đã Check-in · Số thứ tự #6', 'Bạn đã được cấp số thứ tự #6. Vui lòng chờ gọi tên tại sảnh.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(165, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #6', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(166, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #10', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(168, 4, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #10', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(170, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(171, 1, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #9. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(172, 2, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #9. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(173, 3, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #9. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(176, 4, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-9B26DBE2C0', 'Thanh toán 378.000đ thành công.', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(178, 4, 'INVOICE_REFUNDED', 'Đã hoàn tiền hóa đơn HD-9B26DBE2C0', 'Hóa đơn của bạn đã được hoàn tiền. Lý do: Hoàn tiền kiểm thử R2', '{}', 0, NULL, '2026-12-23 00:31:38'),
+(179, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-E64883F367', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(180, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-E64883F367', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(181, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-E64883F367', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(182, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-E64883F367', 'Có lịch đặt khám ngày 2026-12-27 lúc 09:00.', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(183, 8, 'APPOINTMENT_UPDATED', 'Lịch khám đã được xác nhận', 'Lịch khám của bạn đã được lễ tân xác nhận. Vui lòng đến đúng giờ hẹn.', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(184, 4, 'APPOINTMENT_UPDATED', 'Lịch khám đã được xác nhận', 'Lịch khám của bạn đã được lễ tân xác nhận. Vui lòng đến đúng giờ hẹn.', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(185, 8, 'APPOINTMENT_UPDATED', 'Lịch khám đã được đổi giờ', 'Lịch khám đã chuyển sang 2026-12-27 lúc 10:00 (đã xác nhận).', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(186, 4, 'APPOINTMENT_UPDATED', 'Lịch khám đã được đổi giờ', 'Lịch khám đã chuyển sang 2026-12-27 lúc 10:00 (đã xác nhận).', '{}', 0, NULL, '2026-12-23 01:45:20'),
+(187, 8, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(188, 4, 'APPOINTMENT_CANCELLED', 'Lịch khám đã hủy', 'Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(189, 8, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #7', 'Bạn đã được cấp số thứ tự #7. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(190, 4, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #7', 'Bạn đã được cấp số thứ tự #7. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(191, 9, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #8', 'Bạn đã được cấp số thứ tự #8. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(192, 4, 'PATIENT_CHECKED_IN', 'Tiếp đón Walk-in · Số #8', 'Bạn đã được cấp số thứ tự #8. Vui lòng chờ gọi tên tại phòng khám.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(193, 9, 'APPOINTMENT_CANCELLED', 'Đã hủy phiếu chờ', 'Phiếu thứ tự chờ khám của bạn đã được hủy theo yêu cầu tại quầy.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(194, 4, 'APPOINTMENT_CANCELLED', 'Đã hủy phiếu chờ', 'Phiếu thứ tự chờ khám của bạn đã được hủy theo yêu cầu tại quầy.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(195, 8, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #7', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(196, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #7', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(197, 8, 'QUEUE_UPDATED', 'Đưa lại vào hàng đợi · Số #9', 'Bạn đã được cấp lại số #9 cuối hàng đợi. Vui lòng chú ý khi được gọi tên.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(198, 4, 'QUEUE_UPDATED', 'Đưa lại vào hàng đợi · Số #9', 'Bạn đã được cấp lại số #9 cuối hàng đợi. Vui lòng chú ý khi được gọi tên.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(199, 8, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #9', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(200, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #9', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(201, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #11', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(202, 7, 'LAB_ORDER_CREATED', 'Yêu cầu xét nghiệm mới #12', 'Bác sĩ vừa tạo chỉ định xét nghiệm mới cần tiếp nhận.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(203, 8, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #11', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(204, 4, 'LAB_RESULT_UPDATED', 'Đã có kết quả xét nghiệm #11', 'Kỹ thuật viên đã trả kết quả xét nghiệm. Bác sĩ và bệnh nhân có thể xem ngay.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(205, 8, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(206, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(207, 1, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #10. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(208, 2, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #10. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(209, 3, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #10. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(210, 8, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(211, 8, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-3225369C2B', 'Thanh toán 382.000đ thành công.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(212, 4, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-3225369C2B', 'Thanh toán 382.000đ thành công.', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(213, 4, 'REVIEW_CREATED', 'Đánh giá mới (5★)', 'Quy trình khám rất logic và nhanh chóng!', '{}', 0, NULL, '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -755,9 +1062,9 @@ CREATE TABLE `prescriptions` (
 
 INSERT INTO `prescriptions` (`id`, `visit_id`, `doctor_id`, `notes`, `created_at`, `updated_at`) VALUES
 (1, 1, 1, 'Uống đủ nước ấm, nghỉ ngơi và tái khám nếu triệu chứng kéo dài trên 5 ngày.', '2026-12-21 20:00:03', '2026-12-21 20:00:03'),
-(2, 3, 4, 'Uống thuốc đúng giờ sau ăn', '2026-12-21 20:25:07', '2026-12-21 20:25:07'),
-(3, 4, 4, 'Uống thuốc đúng giờ sau ăn', '2026-12-21 20:30:33', '2026-12-21 20:30:33'),
-(5, 2, 1, 'Test stock update delta', '2026-12-21 21:32:04', '2026-12-21 21:37:30');
+(5, 2, 1, 'Test stock update delta', '2026-12-21 21:32:04', '2026-12-21 21:37:30'),
+(7, 6, 1, 'Uống sau ăn', '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(11, 10, 1, 'Uống sau ăn', '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -783,11 +1090,9 @@ CREATE TABLE `prescription_items` (
 INSERT INTO `prescription_items` (`id`, `prescription_id`, `medicine_id`, `medicine_name`, `unit`, `dosage`, `quantity`, `unit_price`) VALUES
 (1, 1, 1, 'Paracetamol 500mg', 'Viên', 'Uống 1 viên x 2 lần/ngày sau ăn nếu sốt hoặc đau nhức', 10, 2000),
 (2, 1, 3, 'Vitamin C 500mg', 'Viên', 'Uống 1 viên buổi sáng sau ăn', 10, 3000),
-(3, 2, 1, 'Paracetamol 500mg', 'Viên', '1 viên x 2 lần/ngày', 6, 2000),
-(4, 2, 3, 'Vitamin C 500mg', 'Viên', '1 viên sáng', 5, 3000),
-(5, 3, 1, 'Paracetamol 500mg', 'Viên', '1 viên x 2 lần/ngày', 6, 2000),
-(6, 3, 3, 'Vitamin C 500mg', 'Viên', '1 viên sáng', 5, 3000),
-(14, 5, 1, 'Paracetamol 500mg', 'Viên', '1 viên x 2 lần/ngày', 10, 2000);
+(14, 5, 1, 'Paracetamol 500mg', 'Viên', '1 viên x 2 lần/ngày', 10, 2000),
+(16, 7, 1, 'Paracetamol 500mg', 'Viên', '1 viên x 3 lần/ngày', 6, 2000),
+(20, 11, 1, 'Paracetamol 500mg', 'Viên', '1 viên x 3 lần/ngày', 6, 2000);
 
 -- --------------------------------------------------------
 
@@ -810,8 +1115,11 @@ CREATE TABLE `queue_counters` (
 INSERT INTO `queue_counters` (`room_id`, `queue_date`, `last_number`, `created_at`, `updated_at`) VALUES
 (1, '2026-12-20', 1, '2026-12-20 07:55:00', '2026-12-20 07:55:00'),
 (1, '2026-12-21', 2, '2026-12-21 19:24:32', '2026-12-21 19:24:32'),
+(1, '2026-12-22', 1, '2026-12-22 23:41:47', '2026-12-22 23:41:47'),
+(1, '2026-12-23', 9, '2026-12-23 00:19:46', '2026-12-23 01:45:29'),
 (2, '2026-12-20', 1, '2026-12-20 08:20:00', '2026-12-20 08:20:00'),
-(4, '2026-12-21', 3, '2026-12-21 20:21:35', '2026-12-21 20:30:32');
+(4, '2026-12-21', 3, '2026-12-21 20:21:35', '2026-12-21 20:30:32'),
+(4, '2026-12-23', 1, '2026-12-23 00:26:33', '2026-12-23 00:26:33');
 
 -- --------------------------------------------------------
 
@@ -840,9 +1148,10 @@ INSERT INTO `queue_tickets` (`id`, `appointment_id`, `room_id`, `queue_date`, `t
 (2, 2, 1, '2026-12-21', 1, 'COMPLETED', 2, '2026-12-21 19:24:32', '2026-12-21 19:48:00'),
 (3, 3, 1, '2026-12-21', 2, 'WAITING', 3, '2026-12-21 19:24:32', '2026-12-21 19:24:32'),
 (4, 7, 2, '2026-12-20', 1, 'SKIPPED', 2, '2026-12-20 08:20:00', '2026-12-20 08:40:00'),
-(5, 9, 4, '2026-12-21', 1, 'COMPLETED', 2, '2026-12-21 20:21:36', '2026-12-21 20:25:07'),
-(6, 10, 4, '2026-12-21', 2, 'COMPLETED', 2, '2026-12-21 20:25:05', '2026-12-21 20:30:33'),
-(7, 11, 4, '2026-12-21', 3, 'WAITING', 2, '2026-12-21 20:30:32', '2026-12-21 20:30:32');
+(9, 17, 1, '2026-12-23', 3, 'COMPLETED', 2, '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(10, 18, 1, '2026-12-23', 2, 'SKIPPED', 2, '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(15, 24, 1, '2026-12-23', 9, 'COMPLETED', 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29'),
+(16, 25, 1, '2026-12-23', 8, 'SKIPPED', 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -963,8 +1272,8 @@ CREATE TABLE `visits` (
 INSERT INTO `visits` (`id`, `queue_ticket_id`, `status`, `examination_content`, `diagnosis`, `icd_code`, `follow_up_date`, `notes`, `started_at`, `ended_at`, `created_at`, `updated_at`) VALUES
 (1, 1, 'COMPLETED', 'Ghi nhận nội dung khám mô phỏng.', 'Viêm đường hô hấp trên nhẹ', 'J06.9', NULL, 'Dữ liệu minh họa đồ án.', '2026-12-20 08:00:00', '2026-12-20 08:25:00', '2026-12-20 08:00:00', '2026-12-21 20:00:02'),
 (2, 2, 'COMPLETED', 'Khám tổng quát: huyết áp bình thường', NULL, NULL, NULL, 'Theo dõi thêm', '2026-12-21 19:47:59', '2026-12-21 19:48:00', '2026-12-21 19:47:59', '2026-12-21 19:48:00'),
-(3, 5, 'COMPLETED', 'Phổi thông khí đều, họng hơi đỏ', 'Viêm họng cấp tính', 'J02.9', '2026-12-26', 'Uống nước ấm', '2026-12-21 20:25:06', '2026-12-21 20:25:07', '2026-12-21 20:25:06', '2026-12-21 20:25:07'),
-(4, 6, 'COMPLETED', 'Phổi thông khí đều, họng hơi đỏ', 'Viêm họng cấp tính', 'J02.9', '2026-12-26', 'Uống nước ấm', '2026-12-21 20:30:33', '2026-12-21 20:30:33', '2026-12-21 20:30:33', '2026-12-21 20:30:33');
+(6, 9, 'COMPLETED', 'Họng sung huyết nhẹ, phổi trong, nhịp tim đều 78 l/p', 'Viêm họng cấp', 'J02.9', NULL, 'Uống nhiều nước ấm', '2026-12-23 00:19:46', '2026-12-23 00:19:46', '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
+(10, 15, 'COMPLETED', 'Họng sung huyết nhẹ, phổi trong, nhịp tim đều 78 l/p', 'Viêm họng cấp', 'J02.9', NULL, 'Uống nhiều nước ấm', '2026-12-23 01:45:29', '2026-12-23 01:45:29', '2026-12-23 01:45:29', '2026-12-23 01:45:29');
 
 -- --------------------------------------------------------
 
@@ -1131,7 +1440,8 @@ ALTER TABLE `appointments`
   ADD KEY `ix_appointments_doctor_date` (`doctor_id`,`appointment_date`,`start_time`,`end_time`,`status`),
   ADD KEY `ix_appointments_room_date` (`room_id`,`appointment_date`,`start_time`,`end_time`,`status`),
   ADD KEY `ix_appointments_patient_date` (`patient_id`,`appointment_date`,`start_time`),
-  ADD KEY `ix_appointments_date_status` (`appointment_date`,`status`);
+  ADD KEY `ix_appointments_date_status` (`appointment_date`,`status`),
+  ADD KEY `idx_appointments_relative` (`relative_id`);
 
 --
 -- Chỉ mục cho bảng `appointment_intakes`
@@ -1343,13 +1653,13 @@ ALTER TABLE `appointments`
 -- AUTO_INCREMENT cho bảng `appointment_logs`
 --
 ALTER TABLE `appointment_logs`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=37;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=85;
 
 --
 -- AUTO_INCREMENT cho bảng `audit_logs`
 --
 ALTER TABLE `audit_logs`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=90;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=209;
 
 --
 -- AUTO_INCREMENT cho bảng `doctors`
@@ -1373,7 +1683,7 @@ ALTER TABLE `doctor_schedules`
 -- AUTO_INCREMENT cho bảng `invoices`
 --
 ALTER TABLE `invoices`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
 
 --
 -- AUTO_INCREMENT cho bảng `lab_orders`
@@ -1385,7 +1695,7 @@ ALTER TABLE `lab_orders`
 -- AUTO_INCREMENT cho bảng `lab_results`
 --
 ALTER TABLE `lab_results`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=4;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=9;
 
 --
 -- AUTO_INCREMENT cho bảng `lab_tests`
@@ -1403,7 +1713,7 @@ ALTER TABLE `medicines`
 -- AUTO_INCREMENT cho bảng `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=50;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=214;
 
 --
 -- AUTO_INCREMENT cho bảng `password_reset_requests`
@@ -1421,19 +1731,19 @@ ALTER TABLE `patients`
 -- AUTO_INCREMENT cho bảng `patient_relatives`
 --
 ALTER TABLE `patient_relatives`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=5;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT cho bảng `prescriptions`
 --
 ALTER TABLE `prescriptions`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=6;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT cho bảng `prescription_items`
 --
 ALTER TABLE `prescription_items`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=15;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
 
 --
 -- AUTO_INCREMENT cho bảng `queue_tickets`
@@ -1476,6 +1786,7 @@ ALTER TABLE `appointments`
   ADD CONSTRAINT `fk_appointments_creator` FOREIGN KEY (`created_by`) REFERENCES `users` (`id`),
   ADD CONSTRAINT `fk_appointments_doctor` FOREIGN KEY (`doctor_id`) REFERENCES `doctors` (`id`),
   ADD CONSTRAINT `fk_appointments_patient` FOREIGN KEY (`patient_id`) REFERENCES `patients` (`id`),
+  ADD CONSTRAINT `fk_appointments_relative` FOREIGN KEY (`relative_id`) REFERENCES `patient_relatives` (`id`) ON DELETE SET NULL,
   ADD CONSTRAINT `fk_appointments_room` FOREIGN KEY (`room_id`) REFERENCES `rooms` (`id`),
   ADD CONSTRAINT `fk_appointments_specialty` FOREIGN KEY (`specialty_id`) REFERENCES `specialties` (`id`);
 

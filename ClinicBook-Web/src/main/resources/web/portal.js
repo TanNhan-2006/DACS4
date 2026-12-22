@@ -2,6 +2,7 @@ import { iconSvg } from './icons.js';
 
 const money = v => Number(v || 0).toLocaleString('vi-VN') + 'đ';
 const initials = name => (name || 'BS').trim().split(/\s+/).slice(-2).map(w => w[0]).join('').toUpperCase();
+const esc = s => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export async function renderPublicPortal({ container, request, onLogin, onRegister, onBookDoctor, onOpenTv, getTheme, onToggleTheme }) {
   container.replaceChildren();
@@ -63,18 +64,18 @@ export async function renderPublicPortal({ container, request, onLogin, onRegist
     <div class="portal-hero-inner">
       <div class="portal-hero-copy">
         <span class="portal-pill">Đặt lịch khám trực tuyến 24/7 · Trợ lý AI tư vấn trực tiếp</span>
-        <h1>${s.clinic_name || 'Phòng khám Đa khoa ClinicBook'}</h1>
+        <h1>${esc(s.clinic_name || 'Phòng khám Đa khoa ClinicBook')}</h1>
         <p>Chọn bác sĩ chuyên khoa, xem khung giờ trống thực tế từng 30 phút, nhận phiếu QR check-in và theo dõi kết quả khám – xét nghiệm – đơn thuốc trực tuyến.</p>
         <div class="portal-search-bar">
           <input type="search" id="portal-search" placeholder="Tìm bác sĩ, chuyên khoa (VD: Tim mạch, Nhi khoa, Minh)…" aria-label="Tìm bác sĩ hoặc chuyên khoa">
-          <button type="button" class="primary" id="portal-cta-book">Đặt lịch ngay</button>
+          <button type="button" class="primary" id="portal-cta-book">Tìm &amp; Đặt lịch</button>
         </div>
         <div class="portal-meta-line">
-          <span>${s.clinic_address || 'TP. Hồ Chí Minh'}</span>
+          <span>${esc(s.clinic_address || 'TP. Hồ Chí Minh')}</span>
           <span>•</span>
-          <span>Hotline: <strong>${s.clinic_phone || '1900 6868'}</strong></span>
+          <span>Hotline: <strong>${esc(s.clinic_phone || '1900 6868')}</strong></span>
           <span>•</span>
-          <span>${s.working_hours || '07:30 – 17:30'}</span>
+          <span>${esc(s.working_hours || '07:30 – 17:30')}</span>
         </div>
       </div>
       <div class="portal-hero-stats">
@@ -84,7 +85,14 @@ export async function renderPublicPortal({ container, request, onLogin, onRegist
         <div class="portal-stat-card"><strong>${s.slot_duration_minutes || 30}p</strong><span>Khung giờ linh hoạt</span></div>
       </div>
     </div>`;
-  hero.querySelector('#portal-cta-book').addEventListener('click', () => onLogin());
+  hero.querySelector('#portal-cta-book').addEventListener('click', () => {
+    const q = hero.querySelector('#portal-search')?.value?.trim();
+    if (q) {
+      root.querySelector('#portal-doctors')?.scrollIntoView({ behavior: 'smooth' });
+    } else {
+      onLogin();
+    }
+  });
 
   // Specialties section
   const specSection = document.createElement('section');
@@ -112,7 +120,7 @@ export async function renderPublicPortal({ container, request, onLogin, onRegist
   footer.className = 'portal-footer';
   footer.innerHTML = `
     <div class="portal-footer-inner">
-      <div><strong>${s.clinic_name || 'ClinicBook'}</strong> · ${s.clinic_address || ''}</div>
+      <div><strong>${esc(s.clinic_name || 'ClinicBook')}</strong> · ${esc(s.clinic_address || '')}</div>
       <div>Cổng quản trị nhân viên & bệnh nhân · <button type="button" class="inline-link" data-action="staff-login">Đăng nhập hệ thống</button></div>
     </div>`;
   footer.querySelector('[data-action=staff-login]').addEventListener('click', () => onLogin());
@@ -167,18 +175,18 @@ export async function renderPublicPortal({ container, request, onLogin, onRegist
       const nextDate = doc.next_work_date ? doc.next_work_date.split('-').reverse().join('/') : 'Chưa mở lịch';
       card.innerHTML = `
         <div class="doctor-card-top">
-          <div class="doc-avatar" style="background:${doc.avatar_color || '#284d36'}" data-avatar></div>
+          <div class="doc-avatar" style="background:${esc(doc.avatar_color || '#284d36')}" data-avatar></div>
           <div class="doc-head-info">
-            <span class="badge">${doc.specialty_name}</span>
-            <h3>${doc.degree ? doc.degree + ' ' : ''}${doc.name}</h3>
+            <span class="badge">${esc(doc.specialty_name)}</span>
+            <h3>${doc.degree ? esc(doc.degree) + ' ' : ''}${esc(doc.name)}</h3>
             <div class="doc-submeta">
-              <span>${doc.experience_years || 5} năm kinh nghiệm</span>
+              <span>${Number(doc.experience_years || 5)} năm kinh nghiệm</span>
               <span>•</span>
               <span class="star-pill">★ ${rating > 0 ? rating.toFixed(1) : 'Mới'} ${revCount > 0 ? `(${revCount})` : ''}</span>
             </div>
           </div>
         </div>
-        <p class="doc-bio">${doc.bio || 'Bác sĩ chuyên khoa giàu kinh nghiệm, tận tâm với người bệnh.'}</p>
+        <p class="doc-bio">${esc(doc.bio || 'Bác sĩ chuyên khoa giàu kinh nghiệm, tận tâm với người bệnh.')}</p>
         <div class="doc-slots-preview" data-preview></div>
         <div class="doctor-card-foot">
           <div class="doc-fee">
@@ -186,7 +194,7 @@ export async function renderPublicPortal({ container, request, onLogin, onRegist
             <strong>${money(doc.consultation_fee)}</strong>
           </div>
           <div class="doc-foot-actions">
-            <button type="button" data-check-slots>Xem giờ trống (${nextDate})</button>
+            <button type="button" data-check-slots>Xem giờ trống (${esc(nextDate)})</button>
             <button type="button" class="primary" data-book>Đặt lịch</button>
           </div>
         </div>`;
@@ -214,7 +222,10 @@ export async function renderPublicPortal({ container, request, onLogin, onRegist
           const open = slots.filter(sl => sl.available);
           previewHost.replaceChildren();
           if (!open.length) {
-            previewHost.textContent = `Ngày ${nextDate} đã kín lịch.`;
+            const allPast = slots.length > 0 && slots.every(sl => sl.reason === 'PAST');
+            previewHost.textContent = allPast
+              ? `Ca làm ngày ${nextDate} đã kết thúc. Vui lòng chọn ngày tiếp theo khi đặt lịch.`
+              : `Ngày ${nextDate} đã kín lịch.`;
             return;
           }
           const lbl = document.createElement('small');
@@ -279,15 +290,15 @@ export async function renderTvDisplay({ container, request, onExit }) {
         card.className = 'tv-room-card' + (room.active ? ' is-calling' : '');
         const activeHtml = room.active
           ? `<div class="tv-now-number">#${String(room.active.ticketNumber).padStart(2, '0')}</div>
-             <div class="tv-now-meta"><strong>${room.active.patientShort}</strong><span>${room.active.status === 'CALLED' ? 'MỜI VÀO PHÒNG' : 'ĐANG KHÁM'} · BS. ${room.active.doctorName}</span></div>`
+             <div class="tv-now-meta"><strong>${esc(room.active.patientShort)}</strong><span>${room.active.status === 'CALLED' ? 'MỜI VÀO PHÒNG' : 'ĐANG KHÁM'} · BS. ${esc(room.active.doctorName)}</span></div>`
           : `<div class="tv-now-empty">Chưa gọi số</div>`;
         const waitingHtml = (room.waiting || []).length
-          ? room.waiting.slice(0, 6).map(w => `<span class="tv-wait-pill">#${String(w.ticketNumber).padStart(2, '0')} ${w.patientShort}</span>`).join('')
+          ? room.waiting.slice(0, 6).map(w => `<span class="tv-wait-pill">#${String(w.ticketNumber).padStart(2, '0')} ${esc(w.patientShort)}</span>`).join('')
           : '<span class="tv-wait-none">Không có bệnh nhân chờ</span>';
         card.innerHTML = `
           <div class="tv-room-head">
-            <div><span class="tv-room-code">${room.roomCode}</span><h2>${room.roomName}</h2></div>
-            <small>${room.location || ''}</small>
+            <div><span class="tv-room-code">${esc(room.roomCode)}</span><h2>${esc(room.roomName)}</h2></div>
+            <small>${esc(room.location || '')}</small>
           </div>
           <div class="tv-now-box">${activeHtml}</div>
           <div class="tv-wait-box">

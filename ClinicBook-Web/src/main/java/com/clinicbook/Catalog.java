@@ -42,7 +42,9 @@ final class Catalog {
                    COALESCE(ROUND(AVG(r.rating), 1), 0) AS avg_rating,
                    COUNT(r.id) AS review_count,
                    (SELECT MIN(ds.work_date) FROM doctor_schedules ds
-                    WHERE ds.doctor_id = d.id AND ds.is_active AND ds.work_date >= CURRENT_DATE) AS next_work_date
+                    WHERE ds.doctor_id = d.id AND ds.is_active
+                      AND (ds.work_date > CURRENT_DATE
+                           OR (ds.work_date = CURRENT_DATE AND ds.end_time > CURRENT_TIME))) AS next_work_date
             FROM doctors d
             JOIN specialties s ON s.id = d.specialty_id
             LEFT JOIN doctor_reviews r ON r.doctor_id = d.id
@@ -103,6 +105,11 @@ final class Catalog {
         }
         if (Set.of(ADMIN, DOCTOR).contains(u.role())) {
             result.put("medicines", rows(c, "SELECT id,code,name,unit,default_dosage,unit_price,stock_qty FROM medicines WHERE is_active ORDER BY name"));
+        }
+        if (u.role().equals(PATIENT)) {
+            result.put("relatives", rows(c, """
+                SELECT id, relationship AS code, full_name AS name
+                FROM patient_relatives WHERE patient_id=? ORDER BY id DESC""", u.profileId()));
         }
         return result;
     }
@@ -197,7 +204,17 @@ final class Catalog {
         if (action.equals("SCHEDULE_LIST")) {
             Long doctor = u.role().equals(DOCTOR) ? u.profileId() : in.optionalId("doctorId");
             LocalDate day = in.optionalDate("date");
-            day = day == null ? LocalDate.now(Input.ZONE) : day;
+            if (day == null) {
+                return rows(c, """
+                    SELECT s.id,s.doctor_id,s.room_id,d.full_name AS doctor_name,r.name AS room_name,
+                           s.work_date,s.start_time,s.end_time,s.is_active
+                    FROM doctor_schedules s JOIN doctors d ON d.id=s.doctor_id JOIN rooms r ON r.id=s.room_id
+                    JOIN specialties p ON p.id=d.specialty_id
+                    WHERE s.work_date >= CURRENT_DATE AND s.work_date <= DATE_ADD(CURRENT_DATE, INTERVAL 14 DAY)
+                      AND (? IS NULL OR s.doctor_id=?)
+                      AND (? OR (s.is_active AND d.is_active AND r.is_active AND p.is_active))
+                    ORDER BY s.work_date, s.start_time, s.id LIMIT 200""", doctor, doctor, admin);
+            }
             return rows(c, """
                 SELECT s.id,s.doctor_id,s.room_id,d.full_name AS doctor_name,r.name AS room_name,
                        s.work_date,s.start_time,s.end_time,s.is_active

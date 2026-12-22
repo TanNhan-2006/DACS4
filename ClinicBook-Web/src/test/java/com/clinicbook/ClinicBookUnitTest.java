@@ -85,6 +85,13 @@ class ClinicBookUnitTest {
         assertEquals("BOOKED", slots.get(1).get("reason"));
         assertEquals(true, slots.get(2).get("available"));
         assertEquals(true, slots.get(3).get("available"));
+
+        List<Map<String, Object>> patientBooked = List.of(Map.of(
+            "id", 20L, "start_time", "09:00:00", "end_time", "09:30:00"
+        ));
+        var slotsWithPatient = Booking.sliceSlots(shifts, booked, patientBooked, day, 30, now);
+        assertEquals(false, slotsWithPatient.get(2).get("available"));
+        assertEquals("PATIENT_CONFLICT", slotsWithPatient.get(2).get("reason"));
     }
 
     @Test
@@ -124,5 +131,34 @@ class ClinicBookUnitTest {
         String reply = AiAssistant.localKnowledgeReply("Tôi muốn khám Tim mạch", snap, false, null);
         assertTrue(reply.contains("Trần Quốc Bảo"));
         assertTrue(reply.contains("gemini_api_key"));
+    }
+
+    @Test
+    void serverMonitorTracksMetricsTrafficAndPauseState() {
+        var mon = new ServerMonitor("all", "127.0.0.1:5000", 8080);
+        assertFalse(mon.isPaused());
+        mon.record(1L, "192.168.1.10", "patient1", "PATIENT", "APPOINTMENT_CREATE", true, "OK", 18, "Tạo lịch thành công");
+        mon.record(2L, "192.168.1.20", "doctor1", "DOCTOR", "VISIT_COMPLETE", false, "INVALID_STATE", 9, "Thiếu chẩn đoán");
+        mon.noteConnectionCount(4);
+
+        var snap = mon.snapshot(null, null, -1L, false);
+        assertEquals("RUNNING", snap.get("status"));
+        assertEquals(2L, snap.get("totalRequests"));
+        assertEquals(1L, snap.get("successRequests"));
+        assertEquals(1L, snap.get("errorRequests"));
+        assertEquals(50.0, snap.get("successRate"));
+        assertEquals(4, snap.get("peakConnections"));
+
+        @SuppressWarnings("unchecked")
+        var traffic = (List<Map<String, Object>>) snap.get("traffic");
+        assertEquals(12, traffic.size());
+        assertEquals(2, traffic.get(traffic.size() - 1).get("total"));
+
+        assertTrue(mon.togglePaused());
+        assertEquals("PAUSED", mon.snapshot(null, null, -1L, false).get("status"));
+        assertFalse(mon.togglePaused());
+
+        mon.clearLogs();
+        assertTrue(mon.recentLogs(10).isEmpty());
     }
 }

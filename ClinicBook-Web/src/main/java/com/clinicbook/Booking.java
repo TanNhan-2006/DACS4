@@ -36,24 +36,31 @@ final class Booking {
         String q = Catalog.search(in);
         return rows(c, """
             SELECT v.appointment_id AS id, v.appointment_code AS code, v.appointment_date, v.start_time, v.end_time,
-                   v.status, v.version, v.reason, v.patient_id, v.patient_name, v.doctor_id, v.doctor_name,
+                   v.status, v.version, v.reason, v.patient_id,
+                   CASE WHEN rel.id IS NOT NULL THEN CONCAT(v.patient_name, ' (', rel.relationship, ': ', rel.full_name, ')') ELSE v.patient_name END AS patient_name,
+                   v.doctor_id, v.doctor_name,
                    v.specialty_id, v.specialty_name, v.room_id, v.room_name,
+                   a.relative_id, rel.full_name AS relative_name, rel.relationship AS relative_relationship,
                    i.id AS invoice_id, i.status AS invoice_status, i.total_amount AS invoice_total,
                    rv.id AS review_id, rv.rating AS review_rating
             FROM v_appointments_detail v
+            JOIN appointments a ON a.id = v.appointment_id
+            LEFT JOIN patient_relatives rel ON rel.id = a.relative_id
             LEFT JOIN invoices i ON i.appointment_id = v.appointment_id
             LEFT JOIN doctor_reviews rv ON rv.appointment_id = v.appointment_id
             WHERE (? IS NULL OR v.doctor_id=?) AND (? IS NULL OR v.patient_id=?)
               AND (? IS NULL OR v.appointment_date=?) AND (? IS NULL OR v.status=?)
-              AND (v.appointment_code LIKE ? ESCAPE '!' OR v.patient_name LIKE ? ESCAPE '!' OR v.doctor_name LIKE ? ESCAPE '!')
+              AND (v.appointment_code LIKE ? ESCAPE '!' OR v.patient_name LIKE ? ESCAPE '!' OR v.doctor_name LIKE ? ESCAPE '!'
+                   OR COALESCE(rel.full_name, '') LIKE ? ESCAPE '!')
             ORDER BY v.appointment_date DESC, v.start_time, v.appointment_id LIMIT 300
-            """, doctor, doctor, patient, patient, day, day, status, status, q, q, q);
+            """, doctor, doctor, patient, patient, day, day, status, status, q, q, q, q);
     }
 
-    Object availableSlots(Connection c, Input in) throws SQLException {
+    Object availableSlots(Connection c, User user, Input in) throws SQLException {
         long doctorId = in.id("doctorId");
         LocalDate day = in.date("date");
         Long excludeApptId = in.optionalId("excludeAppointmentId");
+        Long patientId = user == null ? null : user.role().equals(PATIENT) ? user.profileId() : in.optionalId("patientId");
         int slotMinutes = 30;
         var setting = one(c, "SELECT setting_value FROM clinic_settings WHERE setting_key='slot_duration_minutes'");
         if (setting != null) {
@@ -75,12 +82,29 @@ final class Booking {
             WHERE appointment_date=? AND status <> 'CANCELLED'
               AND (doctor_id=? OR room_id IN (SELECT room_id FROM doctor_schedules WHERE doctor_id=? AND work_date=? AND is_active))
               AND (? IS NULL OR id <> ?)""", day, doctorId, doctorId, day, excludeApptId, excludeApptId);
-        return sliceSlots(shifts, booked, day, slotMinutes, LocalDateTime.now(Input.ZONE));
+        List<Map<String, Object>> patientBooked = patientId == null ? List.of() : rows(c, """
+            SELECT id, start_time, end_time
+            FROM appointments
+            WHERE appointment_date=? AND status <> 'CANCELLED'
+              AND patient_id=?
+              AND (? IS NULL OR id <> ?)""", day, patientId, excludeApptId, excludeApptId);
+        return sliceSlots(shifts, booked, patientBooked, day, slotMinutes, LocalDateTime.now(Input.ZONE));
     }
 
     static List<Map<String, Object>> sliceSlots(
         List<Map<String, Object>> shifts,
         List<Map<String, Object>> booked,
+        LocalDate day,
+        int slotMinutes,
+        LocalDateTime now
+    ) {
+        return sliceSlots(shifts, booked, List.of(), day, slotMinutes, now);
+    }
+
+    static List<Map<String, Object>> sliceSlots(
+        List<Map<String, Object>> shifts,
+        List<Map<String, Object>> booked,
+        List<Map<String, Object>> patientBooked,
         LocalDate day,
         int slotMinutes,
         LocalDateTime now
@@ -102,14 +126,25 @@ final class Booking {
                         break;
                     }
                 }
+                boolean patientConflict = false;
+                if (!conflict) {
+                    for (var pb : patientBooked) {
+                        LocalTime bs = LocalTime.parse(str(pb, "start_time"));
+                        LocalTime be = LocalTime.parse(str(pb, "end_time"));
+                        if (bs.isBefore(next) && be.isAfter(cursor)) {
+                            patientConflict = true;
+                            break;
+                        }
+                    }
+                }
                 Map<String, Object> slot = new LinkedHashMap<>();
                 slot.put("roomId", roomId);
                 slot.put("roomCode", shift.get("room_code"));
                 slot.put("roomName", shift.get("room_name"));
                 slot.put("startTime", cursor.toString().substring(0, 5));
                 slot.put("endTime", next.toString().substring(0, 5));
-                slot.put("available", !inPast && !conflict);
-                slot.put("reason", inPast ? "PAST" : conflict ? "BOOKED" : "OPEN");
+                slot.put("available", !inPast && !conflict && !patientConflict);
+                slot.put("reason", inPast ? "PAST" : conflict ? "BOOKED" : patientConflict ? "PATIENT_CONFLICT" : "OPEN");
                 slots.add(slot);
                 cursor = next;
             }
@@ -141,26 +176,51 @@ final class Booking {
                     "Lịch khám của bạn đã được lễ tân xác nhận. Vui lòng đến đúng giờ hẹn.");
                 return confirmedId;
             }
-            if (!Set.of("PENDING", "CONFIRMED").contains(status)
-                || !LocalDateTime.of(LocalDate.parse(str(before, "appointment_date")), LocalTime.parse(str(before, "start_time")))
-                    .isAfter(LocalDateTime.now(Input.ZONE))) {
-                throw state("Chỉ đổi hoặc hủy lịch chưa check-in và chưa đến giờ hẹn.");
-            }
             if (action.equals("APPOINTMENT_CANCEL")) {
+                boolean isStaff = Set.of(ADMIN, RECEPTION).contains(user.role());
+                if ("CHECKED_IN".equals(status)) {
+                    var qt = one(c, "SELECT id, status FROM queue_tickets WHERE appointment_id=? FOR UPDATE", id);
+                    if (qt != null) {
+                        String qtStatus = str(qt, "status");
+                        if (!"WAITING".equals(qtStatus) && !(isStaff && "CALLED".equals(qtStatus))) {
+                            throw state("Bệnh nhân đang được gọi hoặc đang khám, không thể hủy lịch.");
+                        }
+                        update(c, "UPDATE queue_tickets SET status='SKIPPED' WHERE id=?", num(qt, "id"));
+                    }
+                    long cancelledId = setStatus(c, user, id, status, "CANCELLED", "CANCELLED");
+                    notifyPatientOfAppointment(c, cancelledId, "APPOINTMENT_CANCELLED", "Lịch khám đã hủy",
+                        "Lịch khám và số thứ tự chờ của bạn đã được hủy.");
+                    return cancelledId;
+                }
+                if (!Set.of("PENDING", "CONFIRMED").contains(status)
+                    || (!isStaff && !LocalDateTime.of(LocalDate.parse(str(before, "appointment_date")), LocalTime.parse(str(before, "start_time")))
+                        .isAfter(LocalDateTime.now(Input.ZONE)))) {
+                    throw state("Chỉ hủy lịch trước khi bắt đầu khám và chưa qua giờ hẹn.");
+                }
                 long cancelledId = setStatus(c, user, id, status, "CANCELLED", "CANCELLED");
                 notifyPatientOfAppointment(c, cancelledId, "APPOINTMENT_CANCELLED", "Lịch khám đã hủy",
                     "Lịch khám của bạn đã được chuyển sang trạng thái Đã hủy.");
                 return cancelledId;
             }
+            if (!Set.of("PENDING", "CONFIRMED").contains(status)
+                || !LocalDateTime.of(LocalDate.parse(str(before, "appointment_date")), LocalTime.parse(str(before, "start_time")))
+                    .isAfter(LocalDateTime.now(Input.ZONE))) {
+                throw state("Chỉ đổi lịch khi chưa check-in và chưa đến giờ hẹn.");
+            }
         }
 
         long patient = creating ? user.role().equals(PATIENT) ? user.profileId() : in.id("patientId")
             : num(before, "patient_id");
+        Long relativeId = in.optionalId("relativeId");
         long specialty = in.id("specialtyId");
         if (!LocalDateTime.of(slot.day, slot.start).isAfter(LocalDateTime.now(Input.ZONE))) {
             throw Input.invalid("date/startTime");
         }
         assertActive(c, "patients", patient);
+        if (relativeId != null) {
+            var rel = found(one(c, "SELECT patient_id FROM patient_relatives WHERE id=?", relativeId));
+            if (num(rel, "patient_id") != patient) forbidden();
+        }
         var doctor = found(one(c, "SELECT specialty_id,is_active,user_id FROM doctors WHERE id=?", slot.doctor));
         if (!active(doctor) || num(doctor, "specialty_id") != specialty) throw state("Bác sĩ hoặc chuyên khoa không phù hợp.");
         assertActive(c, "rooms", slot.room);
@@ -171,6 +231,9 @@ final class Booking {
             """, slot.doctor, slot.room, slot.day, slot.start, slot.end) == null) {
             throw new Fault("OUTSIDE_SCHEDULE", "Khung giờ phải nằm trong ca của bác sĩ tại phòng đã chọn.");
         }
+        if (overlap(c, "appointments", "appointment_date", "patient_id", patient, slot, id)) {
+            throw new Fault("PATIENT_CONFLICT", "Bệnh nhân đã có lịch khám khác trùng khung giờ này. Vui lòng chọn khung giờ khác.");
+        }
         if (overlap(c, "appointments", "appointment_date", "doctor_id", slot.doctor, slot, id)
             || overlap(c, "appointments", "appointment_date", "room_id", slot.room, slot, id)) {
             throw new Fault("APPOINTMENT_CONFLICT", "Bác sĩ hoặc phòng đã có lịch giao với khung giờ này.");
@@ -179,12 +242,12 @@ final class Booking {
         if (creating) {
             String apptCode = Catalog.code("LH");
             long created = insert(c, """
-                INSERT INTO appointments(code,patient_id,doctor_id,specialty_id,room_id,appointment_date,
-                    start_time,end_time,reason,created_by) VALUES(?,?,?,?,?,?,?,?,?,?)
-                """, apptCode, patient, slot.doctor, specialty, slot.room, slot.day,
+                INSERT INTO appointments(code,patient_id,relative_id,doctor_id,specialty_id,room_id,appointment_date,
+                    start_time,end_time,reason,created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?)
+                """, apptCode, patient, relativeId, slot.doctor, specialty, slot.room, slot.day,
                 slot.start, slot.end, reason, user.userId());
             log(c, created, user, "CREATED", null, snapshot(c, created));
-            Set<Long> targets = BillingAndReviews.usersByRoles(c, RECEPTION);
+            Set<Long> targets = BillingAndReviews.usersByRoles(c, ADMIN, RECEPTION);
             if (doctor.get("user_id") instanceof Number n) targets.add(n.longValue());
             BillingAndReviews.notifyUsers(c, targets, "APPOINTMENT_CREATED",
                 "Lịch khám mới " + apptCode,
@@ -192,13 +255,16 @@ final class Booking {
             return created;
         }
         String original = snapshot(c, id);
+        boolean keepConfirmed = Set.of(ADMIN, RECEPTION).contains(user.role()) && "CONFIRMED".equals(str(before, "status"));
+        String nextStatus = keepConfirmed ? "CONFIRMED" : "PENDING";
         update(c, """
-            UPDATE appointments SET doctor_id=?,specialty_id=?,room_id=?,appointment_date=?,start_time=?,end_time=?,
-                reason=?,status='PENDING',version=version+1 WHERE id=?
-            """, slot.doctor, specialty, slot.room, slot.day, slot.start, slot.end, reason, id);
+            UPDATE appointments SET relative_id=?,doctor_id=?,specialty_id=?,room_id=?,appointment_date=?,start_time=?,end_time=?,
+                reason=?,status=?,version=version+1 WHERE id=?
+            """, relativeId, slot.doctor, specialty, slot.room, slot.day, slot.start, slot.end, reason, nextStatus, id);
         log(c, id, user, "RESCHEDULED", original, snapshot(c, id));
         notifyPatientOfAppointment(c, id, "APPOINTMENT_UPDATED", "Lịch khám đã được đổi giờ",
-            "Lịch khám đã chuyển sang " + slot.day + " lúc " + slot.start.toString().substring(0, 5) + " (chờ xác nhận).");
+            "Lịch khám đã chuyển sang " + slot.day + " lúc " + slot.start.toString().substring(0, 5)
+            + (keepConfirmed ? " (đã xác nhận)." : " (chờ xác nhận)."));
         return id;
     }
 

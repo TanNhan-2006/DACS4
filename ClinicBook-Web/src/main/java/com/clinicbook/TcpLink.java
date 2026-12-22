@@ -35,7 +35,7 @@ final class TcpLink implements AutoCloseable {
         pending.put(id, response);
         try {
             synchronized (output) { Wire.send(output, new Wire.Request(id, action, data)); }
-            boolean aiRequest = "INTAKE_SUMMARIZE".equals(action) || "GEMINI_DEMO_RUN".equals(action) || "AI_CHAT".equals(action);
+            boolean aiRequest = "INTAKE_SUMMARIZE".equals(action) || "AI_CHAT".equals(action);
             return response.get(aiRequest ? 45 : 15, TimeUnit.SECONDS);
         } catch (InterruptedException ex) {
             Thread.currentThread().interrupt();
