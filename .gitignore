@@ -1,0 +1,34 @@
+# Secrets & local environment config (NEVER commit API keys or DB passwords!)
+.env
+.env.local
+**/.env
+**/.env.local
+
+# Maven & Java build outputs
+target/
+**/target/
+*.class
+*.jar
+!**/mvnw*
+!.mvn/wrapper/maven-wrapper.jar
+
+# Bundled JRE / local heavy binaries
+ClinicBook-Web/runtime/
+ClinicBook-Web/ClinicBook-Web.jar
+
+# Temporary browser / phpMyAdmin automation profiles
+chrome-profile-pma-exp/
+pma-downloads/
+
+# IntelliJ IDEA personal files (keep shared runConfigurations)
+.idea/*
+!.idea/runConfigurations/
+!.idea/runConfigurations/*.xml
+*.iml
+*.ipr
+*.iws
+
+# OS & logs
+*.log
+.DS_Store
+Thumbs.db

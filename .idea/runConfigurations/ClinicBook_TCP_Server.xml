@@ -1,0 +1,14 @@
+<component name="ProjectRunConfigurationManager">
+  <configuration default="false" name="ClinicBook TCP Server (2-Machine Mode)" type="Application" factoryName="Application">
+    <envs>
+      <env name="CLINIC_TCP_HOST" value="0.0.0.0" />
+    </envs>
+    <option name="MAIN_CLASS_NAME" value="com.clinicbook.Main" />
+    <module name="clinicbook-web" />
+    <option name="PROGRAM_PARAMETERS" value="tcp" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/ClinicBook-Web" />
+    <method v="2">
+      <option name="Make" enabled="true" />
+    </method>
+  </configuration>
+</component>

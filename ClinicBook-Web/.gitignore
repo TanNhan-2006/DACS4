@@ -1,0 +1,7 @@
+target/
+/runtime/
+/.mvn/local/
+/ClinicBook-Web.jar
+.env
+.env.local
+*.log

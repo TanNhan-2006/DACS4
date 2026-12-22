@@ -1,0 +1,29 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "ClinicBook: Build",
+      "type": "shell",
+      "command": "sh",
+      "args": ["./mvnw", "-q", "package"],
+      "windows": {
+        "command": ".\\build-clinicbook.cmd",
+        "args": ["-q", "package"]
+      },
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": []
+    },
+    {
+      "label": "ClinicBook: Chạy Web",
+      "type": "shell",
+      "command": "java",
+      "args": ["-jar", "ClinicBook-Web.jar"],
+      "windows": {
+        "command": ".\\run-clinicbook.cmd",
+        "args": []
+      },
+      "options": {"cwd": "${workspaceFolder}"},
+      "problemMatcher": []
+    }
+  ]
+}

@@ -1,0 +1,240 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>ClinicBook · Điều phối & Đặt lịch Phòng khám</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles.css">
+  <script type="module" src="/app.js"></script>
+</head>
+<body>
+  <!-- PUBLIC PORTAL (Landing before login) -->
+  <div id="portal" hidden></div>
+
+  <!-- PUBLIC TV QUEUE DISPLAY MODE -->
+  <div id="tv-display" hidden></div>
+
+  <!-- AUTH VIEW (Login / Register) -->
+  <main id="login" class="login-layout" hidden>
+    <section class="login-intro" aria-labelledby="welcome-title">
+      <div class="login-intro-top">
+        <a class="brand brand-on-dark" href="#portal" id="back-to-portal" aria-label="Về trang chủ ClinicBook">
+          <span class="brand-mark" aria-hidden="true">+</span>ClinicBook
+        </a>
+        <button id="login-open-portal" type="button" class="ghost-on-dark">← Cổng thông tin</button>
+        <button id="theme-toggle-login" type="button" class="ghost-on-dark theme-toggle" title="Chuyển giao diện Sáng / Tối">Tối</button>
+      </div>
+      <div class="intro-copy">
+        <h1 id="welcome-title">Sổ hẹn<br>phòng khám.</h1>
+        <p>Đặt lịch theo khung giờ trống 30 phút, nhận phiếu QR check-in, xem kết quả khám – xét nghiệm – đơn thuốc và thanh toán VietQR minh bạch.</p>
+      </div>
+      <div class="intro-footer">
+        <span class="intro-rule" aria-hidden="true"></span>
+        <p>Cổng bệnh nhân, bác sĩ, lễ tân, xét nghiệm &amp; quản trị</p>
+      </div>
+    </section>
+    <section class="login-content">
+      <div id="login-panel" class="auth-card">
+        <h2>Đăng nhập</h2>
+        <form id="login-form" class="login-form">
+          <label>Tên đăng nhập<input name="username" autocomplete="username" required maxlength="50" autocapitalize="none" spellcheck="false"></label>
+          <label for="login-password">Mật khẩu</label>
+          <div class="password-field">
+            <input id="login-password" name="password" type="password" autocomplete="current-password" required maxlength="72">
+            <button type="button" class="text-button password-toggle" aria-controls="login-password" aria-pressed="false">Hiện</button>
+          </div>
+          <p id="login-info" class="status-message" role="status" hidden></p>
+          <p id="login-error" class="error" role="alert" hidden></p>
+          <button class="primary auth-submit" type="submit">Đăng nhập</button>
+        </form>
+        <div class="auth-switch-row">
+          <p class="auth-switch">Chưa có tài khoản bệnh nhân? <button id="open-register" type="button" class="inline-link">Đăng ký ngay</button></p>
+          <p class="auth-switch-sub"><button id="open-forgot-password" type="button" class="inline-link">Quên mật khẩu?</button></p>
+        </div>
+      </div>
+      <div id="register-panel" class="auth-card auth-card-wide" hidden>
+        <h2>Đăng ký bệnh nhân</h2>
+        <p class="auth-description">Tạo tài khoản để đặt lịch, lưu hồ sơ người thân và tra cứu bệnh án điện tử.</p>
+        <form id="register-form" class="register-form">
+          <label class="wide">Họ và tên<input name="fullName" autocomplete="name" required maxlength="120"></label>
+          <label>Ngày sinh<input name="dateOfBirth" type="date" autocomplete="bday" min="1900-01-01" required></label>
+          <label>Giới tính<select name="gender"><option value="UNSPECIFIED">Không cung cấp</option><option value="FEMALE">Nữ</option><option value="MALE">Nam</option><option value="OTHER">Khác</option></select></label>
+          <label>Số điện thoại<input name="phone" type="tel" autocomplete="tel" inputmode="tel" required minlength="6" maxlength="25"></label>
+          <label>Email <span class="optional">(không bắt buộc)</span><input name="email" type="email" autocomplete="email" maxlength="254"></label>
+          <label class="wide">Tên đăng nhập<input name="username" autocomplete="username" required minlength="3" maxlength="50" autocapitalize="none" spellcheck="false" aria-describedby="registration-username-help"><small id="registration-username-help">Dùng chữ không dấu, số hoặc dấu . _ -</small></label>
+          <div class="password-group">
+            <label for="register-password">Mật khẩu</label>
+            <div class="password-field">
+              <input id="register-password" name="password" type="password" autocomplete="new-password" required minlength="8" maxlength="72" aria-describedby="registration-password-help">
+              <button type="button" class="text-button password-toggle" aria-controls="register-password" aria-pressed="false">Hiện</button>
+            </div>
+            <small id="registration-password-help">Ít nhất 8 ký tự.</small>
+          </div>
+          <label>Xác nhận mật khẩu<input name="confirmPassword" type="password" autocomplete="new-password" required maxlength="72"></label>
+          <p id="register-error" class="error wide" role="alert" hidden></p>
+          <button class="primary auth-submit wide" type="submit">Tạo tài khoản</button>
+        </form>
+        <p class="auth-switch">Đã có tài khoản? <button id="back-to-login" type="button" class="inline-link">Đăng nhập</button></p>
+      </div>
+    </section>
+  </main>
+
+  <!-- AUTHENTICATED WORKSPACE -->
+  <div id="workspace" class="workspace" hidden>
+    <aside class="sidebar">
+      <div class="sidebar-head">
+        <a class="brand brand-on-dark" href="#dashboard" id="brand-home" aria-label="ClinicBook"><span class="brand-mark" aria-hidden="true">+</span>ClinicBook</a>
+        <button id="nav-toggle" class="nav-toggle" type="button" aria-controls="navigation" aria-expanded="false">Menu</button>
+      </div>
+      <nav id="navigation" class="navigation" aria-label="Chức năng"></nav>
+      <div class="sidebar-footer">
+        <div id="avatar" class="avatar" aria-hidden="true"></div>
+        <div><strong id="display-name"></strong><small id="role-name"></small></div>
+      </div>
+    </aside>
+    <main class="main">
+      <header class="topbar">
+        <span id="top-date"></span>
+        <div class="topbar-actions">
+          <button id="theme-toggle-ws" type="button" class="icon-btn theme-toggle" title="Chuyển giao diện Sáng / Tối">Tối</button>
+          <button id="open-tv-btn" type="button" class="icon-btn" title="Mở Bảng chờ phòng khám (TV)">Bảng chờ TV</button>
+          <div class="notif-wrap">
+            <button id="notif-btn" type="button" class="icon-btn" aria-expanded="false" aria-label="Thông báo">
+              <span id="notif-icon"></span>
+              <span id="notif-badge" class="notif-badge" hidden>0</span>
+            </button>
+            <div id="notif-dropdown" class="notif-dropdown" hidden>
+              <div class="notif-head">
+                <strong>Thông báo</strong>
+                <button id="notif-read-all" type="button" class="inline-link">Đọc tất cả</button>
+              </div>
+              <div id="notif-list" class="notif-list"></div>
+            </div>
+          </div>
+          <button id="change-password-btn" type="button" class="text-button">Đổi mật khẩu</button>
+          <button id="logout" type="button" class="text-button">Đăng xuất</button>
+        </div>
+      </header>
+      <div class="content-wrap">
+        <section class="page-heading">
+          <div><h1 id="page-title"></h1><p id="page-description"></p></div>
+          <div id="page-actions" class="actions"></div>
+        </section>
+        <div id="message" role="status" hidden></div>
+        <div id="page-filters"></div>
+        <section id="page-content" aria-live="polite"></section>
+        <section id="gemini-page" aria-labelledby="page-title" hidden>
+          <div id="ai-chat-inline" class="ai-inline-host"></div>
+          <section id="precheck" class="precheck" aria-label="Khai triệu chứng trước khám" hidden>
+            <form id="precheck-form" class="panel gemini-setup form-grid">
+              <div class="wide">
+                <h2>Khai triệu chứng trước khám</h2>
+                <p class="precheck-guide">Mô tả tình trạng của bạn để bác sĩ xem trước buổi khám. Bản xem trước được tạo trên trang này.</p>
+              </div>
+              <label class="wide">Triệu chứng và lời khai<textarea name="symptoms" maxlength="1500" required placeholder="Bạn đang khó chịu ở đâu? Triệu chứng thay đổi như thế nào?"></textarea></label>
+              <label class="wide">Thời điểm bắt đầu<input name="onset" maxlength="300"></label>
+              <label>Thuốc đang dùng<input name="medications" maxlength="500"></label>
+              <label>Dị ứng đã biết<input name="allergies" maxlength="500"></label>
+              <div class="wide"><button type="submit" class="primary">Xem tóm tắt</button></div>
+            </form>
+            <div class="panel gemini-setup precheck-summary" aria-labelledby="precheck-title">
+              <h2 id="precheck-title">Bản tóm tắt cho bác sĩ</h2>
+              <p id="precheck-placeholder" class="precheck-guide">Điền lời khai rồi bấm Xem tóm tắt để kiểm tra trước khi lưu.</p>
+              <div id="precheck-review" hidden>
+                <dl id="precheck-preview"></dl>
+                <p id="precheck-note" class="precheck-guide"></p>
+                <p id="precheck-status" class="precheck-guide" role="status"></p>
+                <div id="precheck-destination" hidden>
+                  <label>Lịch khám<select id="precheck-appointment"></select></label>
+                  <button id="precheck-save" type="button" disabled>Tiếp tục lưu phiếu</button>
+                </div>
+                <button id="precheck-book" type="button" hidden>Đến lịch khám</button>
+                <button id="precheck-retry" type="button" hidden>Tải lại lịch khám</button>
+              </div>
+            </div>
+          </section>
+          <div class="panel gemini-setup">
+            <div class="gemini-setup-heading">
+              <h2>Thử Gemini với ca giả lập</h2>
+              <span id="gemini-mode" class="badge" hidden></span>
+            </div>
+            <p>Chọn ca mẫu để xem cách Gemini rút gọn lời khai.</p>
+            <div class="gemini-controls">
+              <label>Ca giả lập<select id="gemini-sample" disabled></select></label>
+              <button id="gemini-run" class="primary" type="button" disabled>Tạo nháp bằng Gemini</button>
+            </div>
+            <p id="gemini-notice" role="status" hidden></p>
+            <button id="gemini-retry" type="button" hidden>Tải lại ca giả lập</button>
+          </div>
+          <div class="intake-review gemini-review">
+            <section class="panel" aria-labelledby="gemini-source-title">
+              <h3 id="gemini-source-title">Lời khai giả lập</h3>
+              <dl id="gemini-source"></dl>
+            </section>
+            <section class="panel" aria-labelledby="gemini-result-title">
+              <h3 id="gemini-result-title">Bản nháp</h3>
+              <p id="gemini-placeholder">Bản nháp sẽ hiển thị ở đây.</p>
+              <dl id="gemini-result" hidden></dl>
+            </section>
+          </div>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <!-- FLOATING AI CHATBOT WIDGET -->
+  <div id="ai-widget-root"></div>
+
+  <!-- FLOATING TOAST HOST -->
+  <div id="toasts" class="toast-host" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- STANDARD CRUD / CONFIRM DIALOG -->
+  <dialog id="editor" aria-labelledby="editor-title">
+    <form id="editor-form">
+      <div class="dialog-heading"><h2 id="editor-title"></h2><button id="editor-close" class="text-button" type="button" aria-label="Đóng">×</button></div>
+      <div id="editor-fields" class="form-grid"></div>
+      <p id="editor-error" class="error" role="alert" hidden></p>
+      <div class="dialog-actions"><button id="editor-cancel" type="button">Quay lại</button><button id="editor-submit" class="primary" type="submit">Lưu</button></div>
+    </form>
+  </dialog>
+
+  <!-- PRE-VISIT INTAKE DIALOG -->
+  <dialog id="intake-dialog" class="intake-dialog" aria-labelledby="intake-title">
+    <div class="dialog-heading">
+      <h2 id="intake-title">Phiếu trước buổi khám</h2>
+      <button id="intake-close" class="text-button" type="button" aria-label="Đóng phiếu">×</button>
+    </div>
+    <p id="intake-message" role="status" hidden></p>
+    <form id="intake-form" class="form-grid" hidden>
+      <label class="wide">Triệu chứng hoặc lý do khám<textarea name="symptoms" maxlength="1500" required></textarea></label>
+      <label class="wide">Thời điểm bắt đầu<input name="onset" maxlength="300" placeholder="Ví dụ: từ tối hôm qua"></label>
+      <label>Thuốc đang dùng<textarea name="medications" maxlength="500"></textarea></label>
+      <label>Dị ứng đã biết<textarea name="allergies" maxlength="500"></textarea></label>
+      <label id="intake-consent" class="wide consent-row">
+        <input type="checkbox" name="aiConsent">
+        <span>Đồng ý gửi nội dung phiếu đến OpenAI để bác sĩ tạo bản nháp. Bạn có thể lưu phiếu mà không chọn mục này.</span>
+      </label>
+      <div class="dialog-actions wide"><button type="submit" class="primary">Lưu phiếu</button></div>
+    </form>
+    <div id="intake-review" class="intake-review" hidden>
+      <section><h3>Lời khai gốc</h3><dl id="intake-source"></dl></section>
+      <section id="intake-ai" hidden>
+        <h3>Bản nháp AI</h3>
+        <p>Trích dẫn từ lời khai để bác sĩ đối chiếu.</p>
+        <dl id="intake-draft"></dl>
+        <button id="intake-generate" class="primary" type="button">Tạo nháp bằng OpenAI</button>
+      </section>
+    </div>
+  </dialog>
+
+  <!-- RICH FEATURE DIALOG (QR Ticket / Prescription / Invoice VietQR / History / Review / Change Password / Print) -->
+  <dialog id="rich-dialog" class="rich-dialog" aria-labelledby="rich-title">
+    <div class="dialog-heading no-print">
+      <h2 id="rich-title"></h2>
+      <button id="rich-close" class="text-button" type="button" aria-label="Đóng">×</button>
+    </div>
+    <div id="rich-body"></div>
+  </dialog>
+</body>
+</html>
