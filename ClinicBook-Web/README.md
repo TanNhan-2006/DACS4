@@ -19,10 +19,10 @@ flowchart LR
 
 ### 2 chế độ triển khai cho đồ án Lập trình Mạng
 
-| Chế độ | Run Configuration trong IntelliJ IDEA | Mô tả |
+| Chế độ | Run Configuration trong IntelliJ IDEA | Mô tả (Máy 1 & Máy 2 làm gì?) |
 |---|---|---|
-| **1 máy All-in-One (`all`)** | `ClinicBook Main` | Chạy đồng thời `TcpServer` (`127.0.0.1:5000`) và `WebGateway` (`0.0.0.0:8080`). Mọi điện thoại/laptop cùng Wi-Fi/LAN truy cập trực tiếp qua IP LAN (VD: `http://192.168.101.102:8080`) như các HTTP Client thật. |
-| **2 máy tách biệt (`tcp` + `web`)** | Máy Server: `ClinicBook TCP Server (2-Machine Mode)`<br>Máy Client: `ClinicBook Web Gateway (Client Mode)` | **Máy 1 (Server)** chạy `Main tcp` lắng nghe TCP Socket tại `0.0.0.0:5000` kết nối DB XAMPP.<br>**Máy 2 (Client/Gateway)** đặt `CLINIC_TCP_HOST=<IP_MAY_1>` trong `.env.local` và chạy `Main web` để giao tiếp với Máy 1 qua TCP Socket thật trên mạng LAN. |
+| **Cách 1 (Khuyên dùng) — Máy 1 chạy Server trọn gói, Máy 2 CHỈ nhập link Web** | **Máy 1:** `ClinicBook Main` (`all`) | **Máy 1** mở cửa sổ **ClinicBook Server Console** (chọn/nhập `IP Lắng nghe`, Port TCP `5000`, Port Web `8080`, nút Khởi Động / Dừng / Mở Trình Duyệt).<br>**Máy 2 / Điện thoại (cùng Wi-Fi):** **KHÔNG cần chạy code** — chỉ mở trình duyệt nhập link **`http://<IP-Máy-1>:8080`** là vào web ngay! |
+| **Cách 2 (Tùy chọn nâng cao) — Tách riêng 2 tiến trình Java trên 2 máy (`tcp` + `web`)** | **Máy 1 (Server):** `ClinicBook TCP Server (2-Machine Mode)`<br>**Máy 2 (Client):** `ClinicBook Web Gateway (Client Mode)` | **Máy 1** chỉ mở TCP Socket `0.0.0.0:5000` + Cửa sổ Server Console + kết nối MySQL *(tắt cổng Web trên Máy 1)*.<br>**Máy 2** mở cửa sổ **`ClinicBook Client Gateway`** → gõ IP Máy 1 vào ô nhập → bấm **Kết Nối & Chạy Client** → tự mở Chrome `http://localhost:8080` *(Máy 2 không cần XAMPP/MySQL)*. |
 
 ---
 
@@ -119,13 +119,13 @@ ClinicBook@Demo17
 ## 7. Cấu trúc Mã nguồn chính
 
 - `ClinicBook-Web/src/main/java/com/clinicbook/`:
-  - `Main.java` — Khởi động chế độ `all` / `tcp` / `web`, tự động nhận diện IPv4 LAN động và bật cửa sổ `ServerMonitorGui`.
+  - `Main.java`, `ServerRuntime.java` — Khởi động chế độ `all` / `tcp` / `web`, quản lý Khởi Động / Dừng / Đổi IP sống, tự dò IP LAN IPv4 động.
   - `WebGateway.java` — HTTP Server (`0.0.0.0:8080`), xác thực phiên cô lập theo Tab (`X-Clinic-Token`), rate-limit, chuyển tiếp IP thật (`_clientIp`), `/api/network-info`.
   - `TcpServer.java`, `TcpLink.java`, `Wire.java` — TCP Socket Server (`0.0.0.0:5000`), giao thức JSON Lines UTF-8, đẩy sự kiện thời gian thực, hỗ trợ `SERVER_MONITOR` / `SERVER_KICK` / `SERVER_TOGGLE_PAUSE`.
-  - `ServerMonitor.java`, `ServerMonitorGui.java` — Telemetry thời gian thực (biểu đồ 12 mốc × 10 giây, log gói tin, ping MySQL) & Cửa sổ Giao diện Server Console bằng Java Swing.
+  - `ServerMonitor.java`, `ServerMonitorGui.java`, `ClientLauncherGui.java` — Telemetry thời gian thực, Cửa sổ Server Console (dãy nhập IP Lắng nghe + Port + Start/Stop/Open Browser) & Cửa sổ kết nối riêng cho Máy 2.
   - `ClinicService.java`, `Catalog.java`, `Booking.java`, `Workflow.java`, `BillingAndReviews.java` — Toàn bộ nghiệp vụ phòng khám, trừ tồn kho thuốc, duyệt quên mật khẩu.
   - `AiAssistant.java`, `OpenAiIntake.java`, `AppointmentIntake.java`, `EmailNotifier.java` — Chatbot AI & Tóm tắt phiếu trước khám thống nhất (Gemini + OpenAI) nạp ngữ cảnh DB thật, gửi mail SMTP tùy chọn.
   - `Database.java` — HikariCP Connection Pool (MariaDB 10.4+ & MySQL 8.0+).
 - `ClinicBook-Web/src/main/resources/web/`: `index.html`, `styles.css` (Light + Dark), `app.js`, `screens.js`, `portal.js`, `chat.js`, `icons.js`.
 - `ClinicBook-Web/database/`: Bộ SQL `01` → `11_fix_clinical_logic.sql`.
-- `ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java`: Kiểm thử đơn vị JUnit 5 (8 test cases).
+- `ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java`: Kiểm thử đơn vị JUnit 5 (9 test cases).

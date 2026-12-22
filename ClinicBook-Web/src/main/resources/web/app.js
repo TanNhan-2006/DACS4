@@ -518,6 +518,7 @@ async function render(showLoading = false) {
       lastStatsResult = result;
       if (!networkInfoCache) {
         try { networkInfoCache = await (await fetch('/api/network-info')).json(); } catch {}
+        if (seq !== loadSequence || !user) return;
       }
       wrapper.append(stats(result));
     }
@@ -799,13 +800,32 @@ function renderServerMonitor(data) {
   statusBar.append(meta, actions);
   root.append(statusBar);
 
-  // LAN URLs Callout
-  const lanList = (data.lanUrls || []).map(u => `<span class="network-pill">${esc(u)}</span>`).join('');
+  // LAN URLs Callout (click any URL pill to copy for Machine 2 / Phone!)
   const netInfo = node('div', undefined, 'alert-banner info');
-  netInfo.innerHTML = `<div><strong>🌐 Kết nối Client–Server Mạng LAN</strong> (Cổng TCP: <code>${esc(data.tcpEndpoint)}</code> · Cao điểm: <strong>${Number(data.peakConnections || 0)}</strong> kết nối)<div class="network-urls">${data.localUrl ? `<span class="network-pill">${esc(data.localUrl)}</span>` : ''}${lanList || '<span class="network-pill">Chế độ tách 2 máy — Web Client kết nối qua TCP</span>'}</div></div>`;
+  const netWrap = node('div');
+  const netTitle = node('div');
+  netTitle.innerHTML = `<strong>🌐 Địa chỉ cho Máy 2 / Điện thoại truy cập (cùng Wi-Fi):</strong> <small style="color:var(--muted)">(TCP Socket: <code>${esc(data.tcpEndpoint)}</code> · Cao điểm: <strong>${Number(data.peakConnections || 0)}</strong> kết nối · Bấm vào link để sao chép)</small>`;
+  const pillRow = node('div', undefined, 'network-urls');
+  const allUrls = [...(data.localUrl ? [data.localUrl] : []), ...(data.lanUrls || [])];
+  if (allUrls.length) {
+    for (const u of allUrls) {
+      const btn = node('button', u, 'network-pill network-pill-btn');
+      btn.type = 'button';
+      btn.title = 'Bấm để sao chép địa chỉ';
+      btn.addEventListener('click', () => {
+        navigator.clipboard?.writeText(u).catch(() => {});
+        toast('Đã sao chép: ' + u);
+      });
+      pillRow.append(btn);
+    }
+  } else {
+    pillRow.append(node('span', 'Chế độ tách 2 máy — Web Client kết nối qua TCP ' + data.tcpEndpoint, 'network-pill'));
+  }
+  netWrap.append(netTitle, pillRow);
+  netInfo.append(netWrap);
   root.append(netInfo);
 
-  // 2. KPI Cards
+  // 2. KPI Cards (4-column responsive grid)
   const kpiWrap = node('div', undefined, 'kpi-grid');
   const kpis = [
     ['Kết nối TCP / User online', `${data.activePeers || 0} / ${data.authenticatedPeers || 0}`, 'Phiên mở theo thời gian thực'],
@@ -820,20 +840,20 @@ function renderServerMonitor(data) {
   }
   root.append(kpiWrap);
 
-  // 3. Split: Connected Peers (Left) + Live SVG Traffic Chart (Right)
-  const split = node('div', undefined, 'monitor-split');
-
-  // Peers Card
-  const peerCard = node('section', undefined, 'panel monitor-card');
+  // 3. Full-width Connected Peers Card (zero column cramping!)
+  const peerCard = node('section', undefined, 'panel monitor-card monitor-section');
   const peerHead = node('div', undefined, 'monitor-card-head');
   const peers = data.peers || [];
-  peerHead.append(node('h2', `Client & Phiên đang online (${peers.length})`));
+  peerHead.append(
+    node('h2', `Client & Phiên đang online (${peers.length})`),
+    node('small', 'Mọi trình duyệt / Máy 2 / Điện thoại đang kết nối qua TCP Socket', 'kpi-sub')
+  );
   peerCard.append(peerHead);
   if (peers.length) {
     const wrap = node('div', undefined, 'table-wrap');
     const t = node('table', undefined, 'mobile-cards');
     const trHead = t.createTHead().insertRow();
-    for (const h of ['ID', 'IP nguồn', 'Tài khoản', 'Vai trò', 'Lệnh gần nhất', 'Số lệnh', 'Thao tác']) trHead.append(node('th', h));
+    for (const h of ['ID', 'IP nguồn', 'Tài khoản', 'Vai trò', 'Lệnh gần nhất', 'Số lệnh', 'Kết nối lúc', 'Thao tác']) trHead.append(node('th', h));
     const tb = t.createTBody();
     for (const p of peers) {
       const tr = tb.insertRow();
@@ -843,16 +863,18 @@ function renderServerMonitor(data) {
         ['Tài khoản', p.username],
         ['Vai trò', roleLabels[p.role] || p.role],
         ['Lệnh gần nhất', p.lastAction],
-        ['Số lệnh', String(p.requestCount || 0)]
+        ['Số lệnh', String(p.requestCount || 0)],
+        ['Kết nối lúc', p.connectedAt || '—']
       ];
       for (const [lbl, val] of cells) {
         const td = tr.insertCell();
         td.dataset.label = lbl;
         td.textContent = val;
-        if (lbl === 'IP nguồn' || lbl === 'Lệnh gần nhất') td.className = 'monitor-mono';
+        if (['IP nguồn', 'Lệnh gần nhất', 'Kết nối lúc'].includes(lbl)) td.className = 'monitor-mono';
       }
       const actTd = tr.insertCell();
       actTd.dataset.label = 'Thao tác';
+      actTd.className = 'monitor-act-cell';
       if (p.isSelf) {
         const selfB = node('span', 'Phiên hiện tại', 'badge');
         selfB.dataset.tone = 'success';
@@ -872,46 +894,46 @@ function renderServerMonitor(data) {
   } else {
     peerCard.append(node('p', 'Chưa có phiên nào kết nối.', 'empty'));
   }
+  root.append(peerCard);
 
-  // Live SVG Traffic Chart Card (Gói 3)
-  const chartCard = node('section', undefined, 'panel monitor-card');
+  // 4. Live SVG Traffic Chart Card (full width, clean aspect ratio, legend included)
+  const chartCard = node('section', undefined, 'panel monitor-card monitor-section');
   const chartHead = node('div', undefined, 'monitor-card-head');
-  chartHead.append(node('h2', 'Biểu đồ lưu lượng (12 mốc × 10 giây)'));
+  chartHead.append(
+    node('h2', 'Biểu đồ lưu lượng Request thời gian thực (12 mốc × 10 giây)'),
+    node('small', 'Xanh: Thành công (OK) · Đỏ: Lỗi / Bị chặn', 'kpi-sub')
+  );
   chartCard.append(chartHead);
   const series = data.traffic || [];
-  const W = 440, H = 200, padL = 30, padB = 30, padT = 18;
+  const W = 720, H = 195, padL = 34, padR = 16, padB = 30, padT = 20;
   const peak = Math.max(4, ...series.map(b => Number(b.total || 0)));
-  const plotW = W - padL - 10, plotH = H - padB - padT;
+  const plotW = W - padL - padR, plotH = H - padB - padT;
   const step = series.length ? plotW / series.length : plotW;
-  const barW = Math.min(24, Math.max(8, step * 0.54));
+  const barW = Math.min(34, Math.max(12, step * 0.48));
   let svg = `<svg class="svg-chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="Biểu đồ lưu lượng Request thời gian thực">`;
   for (let g = 0; g <= 4; g++) {
     const y = padT + plotH * (1 - g / 4);
-    svg += `<line x1="${padL}" y1="${y}" x2="${W - 8}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
-    svg += `<text x="${padL - 5}" y="${y + 4}" text-anchor="end" font-size="10" fill="var(--muted)">${Math.round(peak * g / 4)}</text>`;
+    svg += `<line x1="${padL}" y1="${y}" x2="${W - padR}" y2="${y}" stroke="var(--line)" stroke-width="1"/>`;
+    svg += `<text x="${padL - 6}" y="${y + 4}" text-anchor="end" font-size="10.5" fill="var(--muted)">${Math.round(peak * g / 4)}</text>`;
   }
   series.forEach((b, idx) => {
     const okC = Number(b.ok || 0), errC = Number(b.err || 0), tot = okC + errC;
     const cx = padL + step * idx + step / 2;
     const hOk = (okC / peak) * plotH;
     const hErr = (errC / peak) * plotH;
-    if (okC > 0) svg += `<rect x="${cx - barW / 2}" y="${padT + plotH - hOk}" width="${barW}" height="${Math.max(3, hOk)}" rx="4" fill="var(--accent)"><title>${b.label}: ${okC} OK</title></rect>`;
-    if (errC > 0) svg += `<rect x="${cx - barW / 2}" y="${padT + plotH - hOk - hErr}" width="${barW}" height="${Math.max(3, hErr)}" rx="4" fill="#c94446"><title>${b.label}: ${errC} lỗi</title></rect>`;
-    if (tot > 0) svg += `<text x="${cx}" y="${padT + plotH - hOk - hErr - 4}" text-anchor="middle" font-size="10" fill="var(--ink)">${tot}</text>`;
-    if (idx % 3 === 0 || idx === series.length - 1) {
-      svg += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="9.5" fill="var(--muted)">${esc(String(b.label || '').slice(3, 8))}</text>`;
-    }
+    if (okC > 0) svg += `<rect x="${cx - barW / 2}" y="${padT + plotH - hOk}" width="${barW}" height="${Math.max(3, hOk)}" rx="5" fill="var(--accent)"><title>${b.label}: ${okC} OK</title></rect>`;
+    if (errC > 0) svg += `<rect x="${cx - barW / 2}" y="${padT + plotH - hOk - hErr}" width="${barW}" height="${Math.max(3, hErr)}" rx="5" fill="#c94446"><title>${b.label}: ${errC} lỗi</title></rect>`;
+    if (tot > 0) svg += `<text x="${cx}" y="${padT + plotH - hOk - hErr - 5}" text-anchor="middle" font-size="10.5" font-weight="600" fill="var(--ink)">${tot}</text>`;
+    svg += `<text x="${cx}" y="${H - 10}" text-anchor="middle" font-size="10" fill="var(--muted)">${esc(String(b.label || '').slice(3, 8))}</text>`;
   });
   svg += '</svg>';
   const chartHost = node('div');
   chartHost.innerHTML = svg;
   chartCard.append(chartHost);
+  root.append(chartCard);
 
-  split.append(peerCard, chartCard);
-  root.append(split);
-
-  // 4. Live Request Logs Card
-  const logCard = node('section', undefined, 'panel monitor-card');
+  // 5. Full-width Live Request Logs Card
+  const logCard = node('section', undefined, 'panel monitor-card monitor-section');
   const logHead = node('div', undefined, 'monitor-card-head');
   const logs = data.logs || [];
   logHead.append(node('h2', `Nhật ký gói tin TCP / API thời gian thực (${logs.length})`));

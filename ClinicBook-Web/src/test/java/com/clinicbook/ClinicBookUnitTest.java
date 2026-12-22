@@ -161,4 +161,12 @@ class ClinicBookUnitTest {
         mon.clearLogs();
         assertTrue(mon.recentLogs(10).isEmpty());
     }
+
+    @Test
+    void serverRuntimeExtractsRealBindIpCleanly() {
+        assertEquals("0.0.0.0", ServerRuntime.extractBindIp("0.0.0.0 (Mọi card mạng - 2 Laptop / ĐT)"));
+        assertEquals("192.168.1.8", ServerRuntime.extractBindIp("192.168.1.8 (Mạng LAN / Wi-Fi)"));
+        assertEquals("192.168.101.102", ServerRuntime.extractBindIp("  192.168.101.102  "));
+        assertEquals("0.0.0.0", ServerRuntime.extractBindIp("   "));
+    }
 }

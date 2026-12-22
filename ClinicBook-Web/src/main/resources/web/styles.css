@@ -436,13 +436,17 @@ dialog::backdrop {background:#162d1f78;backdrop-filter:blur(2px)}
 .kpi-label {font-size:.82rem;color:var(--muted);font-weight:600}
 .kpi-value {font-size:1.55rem;line-height:1.15;color:var(--forest);letter-spacing:-.02em}
 .kpi-sub {font-size:.78rem;color:var(--muted)}
-.monitor-split {display:grid;grid-template-columns:minmax(0,1.45fr) minmax(0,1fr);gap:1rem;margin-bottom:1rem}
-.monitor-card {padding:1rem 1.1rem}
+.monitor-section {margin-bottom:1rem}
+.monitor-card {padding:1rem 1.15rem}
 .monitor-card-head {display:flex;justify-content:space-between;align-items:center;gap:.75rem;flex-wrap:wrap;margin-bottom:.75rem}
 .monitor-card-head h2 {font-size:1.05rem;color:var(--forest);margin:0}
-.monitor-filter-input {max-width:260px;min-height:2.1rem;padding:.3rem .65rem;font-size:.86rem}
-.monitor-mono {font-family:ui-monospace,Consolas,monospace;font-size:.84rem}
-@media(max-width:960px) {.monitor-split {grid-template-columns:minmax(0,1fr)} .kpi-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
+.monitor-filter-input {max-width:280px;min-height:2.15rem;padding:.32rem .7rem;font-size:.86rem}
+.monitor-mono {font-family:ui-monospace,Consolas,monospace;font-size:.84rem;white-space:nowrap}
+.monitor-act-cell {white-space:nowrap}
+.network-pill-btn {min-height:1.85rem;cursor:pointer;transition:background .15s,border-color .15s}
+.network-pill-btn:hover {background:var(--sage-soft);border-color:var(--accent)}
+:root[data-theme="dark"] .kpi-value,:root[data-theme="dark"] .monitor-card-head h2 {color:#8ee8b3}
+@media(max-width:960px) {.kpi-grid {grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:480px) {.kpi-grid {grid-template-columns:minmax(0,1fr)}}
 
 /* ================= PRINT STYLESHEET ================= */

@@ -7,12 +7,12 @@ import java.awt.*;
 import java.awt.datatransfer.StringSelection;
 import java.awt.event.*;
 import java.net.URI;
+import java.util.*;
 import java.util.List;
-import java.util.Map;
 
 /**
  * Native Java Swing Desktop Console for ClinicBook Server (Gói 1 + Gói 3).
- * Runs directly on the Server machine in both 1-Machine (all) and 2-Machine (tcp) modes.
+ * Features live IP / Port configuration bar (Start / Stop / Re-bind on any real LAN IP) + Real-time Client/Log/Traffic Monitor.
  */
 final class ServerMonitorGui extends JFrame {
     private static final Color BG_DARK = new Color(0x0F, 0x1A, 0x14);
@@ -23,20 +23,26 @@ final class ServerMonitorGui extends JFrame {
     private static final Color TEXT_MUTED = new Color(0x9C, 0xB8, 0xA6);
     private static final Color EMERALD = new Color(0x34, 0xD3, 0x99);
     private static final Color EMERALD_DARK = new Color(0x1F, 0x5B, 0x3A);
+    private static final Color BLUE = new Color(0x1D, 0x4E, 0xD8);
     private static final Color AMBER = new Color(0xFB, 0xBF, 0x24);
     private static final Color CORAL = new Color(0xF8, 0x71, 0x71);
 
-    private final ServerMonitor monitor;
-    private final TcpServer tcpServer;
-    private final Database db;
-    private final Runnable onShutdown;
+    private final ServerRuntime runtime;
 
-    private final JLabel statusBadge = new JLabel(" ● ĐANG CHẠY ");
+    private final JLabel statusBadge = new JLabel(" ● ĐANG HOẠT ĐỘNG ");
     private final JLabel modeBadge = new JLabel();
     private final JLabel uptimeLabel = new JLabel("Uptime: 00:00:00");
     private final JLabel dbLabel = new JLabel("MySQL: Đang kiểm tra...");
-    private final JLabel networkLabel = new JLabel();
 
+    // Top Network Config Strip (like reference screenshot: IP Lắng nghe + Port + Start + Stop + Open Browser)
+    private final JComboBox<String> ipCombo;
+    private final JSpinner tcpPortSpinner;
+    private final JSpinner webPortSpinner;
+    private final JButton startBtn = makeButton("Khởi Động Server", EMERALD_DARK);
+    private final JButton stopBtn = makeButton("Dừng Server", new Color(0x99, 0x1B, 0x1B));
+    private final JButton openWebBtn = makeButton("Mở Trình Duyệt", BLUE);
+
+    private final JLabel networkLabel = new JLabel();
     private final JLabel kpiPeersVal = new JLabel("0 / 0");
     private final JLabel kpiReqsVal = new JLabel("0");
     private final JLabel kpiRateVal = new JLabel("100%");
@@ -48,32 +54,72 @@ final class ServerMonitorGui extends JFrame {
     private final JTable logTable;
     private final JTextField logFilterField = new JTextField(18);
     private final JButton pauseBtn = makeButton("Tạm dừng nhận lệnh", new Color(0x78, 0x51, 0x14));
+    private final JButton kickBtn = makeButton("Ngắt phiên (Kick)", new Color(0x7F, 0x26, 0x26));
     private final TrafficChartPanel chartPanel = new TrafficChartPanel();
-    private final Timer refreshTimer;
-    private volatile String latestLanUrl = "";
+    private final javax.swing.Timer refreshTimer;
 
-    private ServerMonitorGui(ServerMonitor monitor, TcpServer tcpServer, Database db, Runnable onShutdown) {
-        super("ClinicBook Server Console — Quản lý & Giám sát Client–Server");
-        this.monitor = monitor;
-        this.tcpServer = tcpServer;
-        this.db = db;
-        this.onShutdown = onShutdown;
+    private ServerMonitorGui(ServerRuntime runtime, String initialBindIp, int initialTcpPort, int initialWebPort) {
+        super("ClinicBook Server Console — Bảng Điều Khiển Client–Server (TCP + HTTP)");
+        this.runtime = runtime;
 
         setDefaultCloseOperation(DO_NOTHING_ON_CLOSE);
-        setSize(1180, 740);
-        setMinimumSize(new Dimension(960, 620));
+        setSize(1220, 780);
+        setMinimumSize(new Dimension(1020, 660));
         setLocationRelativeTo(null);
         getContentPane().setBackground(BG_DARK);
         setLayout(new BorderLayout(10, 10));
 
-        // Top Header + Network Bar + KPI Row
+        // Build editable IP selector populated with 0.0.0.0 + real detected LAN IPv4s + 127.0.0.1
+        List<String> ipChoices = new ArrayList<>();
+        ipChoices.add("0.0.0.0 (Mọi card mạng - 2 Laptop / ĐT)");
+        for (String lan : Main.detectLanIpv4()) {
+            ipChoices.add(lan + " (Mạng LAN / Wi-Fi)");
+        }
+        ipChoices.add("127.0.0.1 (Chỉ máy cục bộ)");
+        String cleanInit = ServerRuntime.extractBindIp(initialBindIp);
+        String selectedItem = ipChoices.stream().filter(it -> it.startsWith(cleanInit + " ") || it.equals(cleanInit)).findFirst().orElse(cleanInit);
+        if (!ipChoices.contains(selectedItem)) ipChoices.add(0, selectedItem);
+
+        ipCombo = new JComboBox<>(ipChoices.toArray(new String[0]));
+        ipCombo.setEditable(true);
+        ipCombo.setSelectedItem(selectedItem);
+        ipCombo.setPreferredSize(new Dimension(305, 32));
+        ipCombo.setFont(new Font("Consolas", Font.BOLD, 12));
+        ipCombo.setBackground(BG_DARK);
+        ipCombo.setForeground(TEXT_MAIN);
+        ipCombo.setRenderer(new DefaultListCellRenderer() {
+            @Override
+            public Component getListCellRendererComponent(JList<?> list, Object value, int index, boolean isSelected, boolean cellHasFocus) {
+                JLabel l = (JLabel) super.getListCellRendererComponent(list, value, index, isSelected, cellHasFocus);
+                l.setBackground(isSelected ? EMERALD_DARK : BG_DARK);
+                l.setForeground(isSelected ? Color.WHITE : TEXT_MAIN);
+                l.setBorder(new EmptyBorder(4, 8, 4, 8));
+                l.setFont(new Font("Consolas", Font.BOLD, 12));
+                return l;
+            }
+        });
+        Component editorComp = ipCombo.getEditor().getEditorComponent();
+        if (editorComp instanceof JTextField tf) {
+            tf.setBackground(BG_DARK);
+            tf.setForeground(TEXT_MAIN);
+            tf.setDisabledTextColor(TEXT_MUTED);
+            tf.setCaretColor(EMERALD);
+            tf.setBorder(new EmptyBorder(4, 8, 4, 8));
+            tf.setCaretPosition(0);
+        }
+
+        tcpPortSpinner = makePortSpinner(initialTcpPort > 0 ? initialTcpPort : 5000);
+        webPortSpinner = makePortSpinner(initialWebPort > 0 ? initialWebPort : 8080);
+
         JPanel north = new JPanel();
         north.setLayout(new BoxLayout(north, BoxLayout.Y_AXIS));
         north.setBackground(BG_DARK);
         north.setBorder(new EmptyBorder(12, 14, 4, 14));
         north.add(buildHeaderBar());
         north.add(Box.createVerticalStrut(8));
-        north.add(buildControlBar());
+        north.add(buildBindConfigBar());
+        north.add(Box.createVerticalStrut(8));
+        north.add(buildToolsBar());
         north.add(Box.createVerticalStrut(10));
         north.add(buildKpiRow());
         add(north, BorderLayout.NORTH);
@@ -113,7 +159,7 @@ final class ServerMonitorGui extends JFrame {
         logTable.getColumnModel().getColumn(4).setPreferredWidth(165);
         logTable.getColumnModel().getColumn(5).setPreferredWidth(95);
         logTable.getColumnModel().getColumn(6).setPreferredWidth(52);
-        logTable.getColumnModel().getColumn(7).setPreferredWidth(340);
+        logTable.getColumnModel().getColumn(7).setPreferredWidth(350);
         logTable.getColumnModel().getColumn(5).setCellRenderer(new StatusCellRenderer());
 
         JPanel logHeaderExtra = new JPanel(new FlowLayout(FlowLayout.RIGHT, 8, 0));
@@ -127,7 +173,7 @@ final class ServerMonitorGui extends JFrame {
         logFilterField.setBorder(BorderFactory.createCompoundBorder(
             BorderFactory.createLineBorder(BORDER_SUBTLE), new EmptyBorder(3, 7, 3, 7)));
         JButton clearLogBtn = makeButton("Xóa log", BG_SURFACE);
-        clearLogBtn.addActionListener(e -> { monitor.clearLogs(); refreshNow(false); });
+        clearLogBtn.addActionListener(e -> { runtime.monitor().clearLogs(); refreshNow(false); });
         logHeaderExtra.add(filterLbl);
         logHeaderExtra.add(logFilterField);
         logHeaderExtra.add(clearLogBtn);
@@ -135,7 +181,7 @@ final class ServerMonitorGui extends JFrame {
         JPanel logCard = makeCard("Nhật ký gói tin TCP / API thời gian thực", new JScrollPane(logTable), logHeaderExtra);
 
         JSplitPane mainSplit = new JSplitPane(JSplitPane.VERTICAL_SPLIT, topSplit, logCard);
-        mainSplit.setResizeWeight(0.47);
+        mainSplit.setResizeWeight(0.46);
         mainSplit.setBorder(new EmptyBorder(4, 14, 14, 14));
         mainSplit.setBackground(BG_DARK);
         mainSplit.setDividerSize(7);
@@ -143,31 +189,28 @@ final class ServerMonitorGui extends JFrame {
 
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) {
-                Object[] opts = {"Ẩn cửa sổ (Server vẫn chạy)", "Dừng hẳn Server", "Hủy"};
+                Object[] opts = {"Ẩn cửa sổ (Server vẫn chạy)", "Dừng hẳn & Thoát", "Hủy"};
                 int choice = JOptionPane.showOptionDialog(ServerMonitorGui.this,
                     "Bạn muốn ẩn giao diện giám sát hay dừng toàn bộ máy chủ ClinicBook?",
                     "ClinicBook Server Console", JOptionPane.YES_NO_CANCEL_OPTION,
                     JOptionPane.QUESTION_MESSAGE, null, opts, opts[0]);
-                if (choice == 0) {
-                    setVisible(false);
-                } else if (choice == 1) {
-                    shutdownServer();
-                }
+                if (choice == 0) setVisible(false);
+                else if (choice == 1) exitCompletely();
             }
         });
 
-        refreshTimer = new Timer(1000, e -> refreshNow(false));
+        refreshTimer = new javax.swing.Timer(1000, e -> refreshNow(false));
         refreshTimer.start();
         refreshNow(true);
     }
 
-    static ServerMonitorGui launch(ServerMonitor monitor, TcpServer tcpServer, Database db, Runnable onShutdown) {
+    static ServerMonitorGui launch(ServerRuntime runtime, String initialBindIp, int initialTcpPort, int initialWebPort) {
         if (GraphicsEnvironment.isHeadless()) return null;
         final ServerMonitorGui[] ref = new ServerMonitorGui[1];
         try {
             SwingUtilities.invokeAndWait(() -> {
                 try { UIManager.setLookAndFeel(UIManager.getCrossPlatformLookAndFeelClassName()); } catch (Exception ignored) {}
-                var gui = new ServerMonitorGui(monitor, tcpServer, db, onShutdown);
+                var gui = new ServerMonitorGui(runtime, initialBindIp, initialTcpPort, initialWebPort);
                 gui.setVisible(true);
                 ref[0] = gui;
             });
@@ -188,82 +231,134 @@ final class ServerMonitorGui extends JFrame {
         JLabel title = new JLabel("+ ClinicBook Server Console");
         title.setForeground(TEXT_MAIN);
         title.setFont(new Font("Segoe UI", Font.BOLD, 17));
-        statusBadge.setOpaque(true);
-        statusBadge.setBackground(new Color(0x14, 0x45, 0x2B));
-        statusBadge.setForeground(EMERALD);
-        statusBadge.setFont(new Font("Segoe UI", Font.BOLD, 12));
-        statusBadge.setBorder(new EmptyBorder(3, 8, 3, 8));
-
         modeBadge.setOpaque(true);
         modeBadge.setBackground(BG_SURFACE);
         modeBadge.setForeground(TEXT_MAIN);
         modeBadge.setFont(new Font("Consolas", Font.BOLD, 12));
         modeBadge.setBorder(new EmptyBorder(3, 8, 3, 8));
         left.add(title);
-        left.add(statusBadge);
         left.add(modeBadge);
 
-        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 14, 0));
+        JPanel right = new JPanel(new FlowLayout(FlowLayout.RIGHT, 12, 0));
         right.setOpaque(false);
-        uptimeLabel.setForeground(TEXT_MUTED);
-        uptimeLabel.setFont(new Font("Consolas", Font.BOLD, 12));
         dbLabel.setForeground(EMERALD);
         dbLabel.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        uptimeLabel.setForeground(TEXT_MUTED);
+        uptimeLabel.setFont(new Font("Consolas", Font.BOLD, 12));
+        statusBadge.setOpaque(true);
+        statusBadge.setBackground(new Color(0x14, 0x45, 0x2B));
+        statusBadge.setForeground(EMERALD);
+        statusBadge.setFont(new Font("Segoe UI", Font.BOLD, 12));
+        statusBadge.setBorder(new EmptyBorder(4, 10, 4, 10));
         right.add(dbLabel);
         right.add(uptimeLabel);
+        right.add(statusBadge);
 
         bar.add(left, BorderLayout.WEST);
         bar.add(right, BorderLayout.EAST);
         return bar;
     }
 
-    private JPanel buildControlBar() {
-        JPanel bar = new JPanel(new BorderLayout(0, 8));
+    /** Top Configuration Strip: IP Lắng nghe (chọn hoặc nhập IP mạng thật) + Port TCP + Port Web + Khởi Động + Dừng + Mở Trình Duyệt */
+    private JPanel buildBindConfigBar() {
+        JPanel bar = new JPanel(new FlowLayout(FlowLayout.LEFT, 8, 4));
         bar.setBackground(BG_CARD);
         bar.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDER_SUBTLE), new EmptyBorder(9, 14, 9, 14)));
+            BorderFactory.createLineBorder(BORDER_SUBTLE), new EmptyBorder(6, 10, 6, 10)));
 
-        networkLabel.setForeground(TEXT_MAIN);
+        JLabel ipLbl = new JLabel("IP Lắng nghe:");
+        ipLbl.setForeground(TEXT_MAIN);
+        ipLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+
+        JLabel tcpLbl = new JLabel("Port TCP:");
+        tcpLbl.setForeground(TEXT_MAIN);
+        tcpLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+
+        JLabel webLbl = new JLabel("Port Web:");
+        webLbl.setForeground(TEXT_MAIN);
+        webLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
+
+        startBtn.addActionListener(e -> handleStartServer());
+        stopBtn.addActionListener(e -> handleStopServer());
+        openWebBtn.addActionListener(e -> openBrowser(runtime.preferredBrowserUrl()));
+
+        bar.add(ipLbl);
+        bar.add(ipCombo);
+        bar.add(tcpLbl);
+        bar.add(tcpPortSpinner);
+        if (!"tcp".equals(runtime.mode())) {
+            bar.add(webLbl);
+            bar.add(webPortSpinner);
+        }
+        bar.add(startBtn);
+        bar.add(stopBtn);
+        if (!"tcp".equals(runtime.mode())) {
+            bar.add(openWebBtn);
+        }
+        return bar;
+    }
+
+    private JPanel buildToolsBar() {
+        JPanel bar = new JPanel(new BorderLayout(10, 0));
+        bar.setBackground(BG_CARD);
+        bar.setBorder(BorderFactory.createCompoundBorder(
+            BorderFactory.createLineBorder(BORDER_SUBTLE), new EmptyBorder(7, 14, 7, 14)));
+
+        networkLabel.setForeground(EMERALD);
         networkLabel.setFont(new Font("Consolas", Font.BOLD, 12));
-        bar.add(networkLabel, BorderLayout.NORTH);
+        bar.add(networkLabel, BorderLayout.WEST);
 
-        JPanel btns = new JPanel(new FlowLayout(FlowLayout.LEFT, 7, 0));
+        JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         btns.setOpaque(false);
 
-        JButton openWebBtn = makeButton("Mở Web Client", EMERALD_DARK);
-        openWebBtn.addActionListener(e -> openBrowser("http://localhost:8080"));
         JButton openTvBtn = makeButton("Bảng chờ TV", BG_SURFACE);
-        openTvBtn.addActionListener(e -> openBrowser("http://localhost:8080/#tv-queue"));
-        JButton copyLanBtn = makeButton("Copy LAN URL", BG_SURFACE);
+        openTvBtn.addActionListener(e -> openBrowser(runtime.preferredBrowserUrl() + "/#tv-queue"));
+        JButton copyLanBtn = makeButton("Copy Link Máy 2", BG_SURFACE);
         copyLanBtn.addActionListener(e -> {
-            String target = latestLanUrl.isBlank() ? "http://localhost:8080" : latestLanUrl;
+            String target = "tcp".equals(runtime.mode())
+                ? (runtime.activeBindIp() + ":" + runtime.activeTcpPort())
+                : runtime.preferredClient2Url();
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(target), null);
-            JOptionPane.showMessageDialog(this, "Đã sao chép địa chỉ: " + target, "Sao chép thành công", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Đã sao chép địa chỉ cho Máy 2: " + target, "Sao chép thành công", JOptionPane.INFORMATION_MESSAGE);
         });
         JButton pingDbBtn = makeButton("Ping MySQL", BG_SURFACE);
         pingDbBtn.addActionListener(e -> refreshNow(true));
         pauseBtn.addActionListener(e -> {
-            monitor.togglePaused();
+            if (!runtime.isRunning()) return;
+            runtime.monitor().togglePaused();
             refreshNow(false);
         });
-        JButton kickBtn = makeButton("Ngắt phiên (Kick)", new Color(0x7F, 0x26, 0x26));
         kickBtn.addActionListener(e -> kickSelectedPeer());
-        JButton stopBtn = makeButton("Dừng Server", new Color(0x99, 0x1B, 0x1B));
-        stopBtn.addActionListener(e -> {
-            int ok = JOptionPane.showConfirmDialog(this, "Bạn chắc chắn muốn dừng hẳn máy chủ ClinicBook?",
-                "Xác nhận dừng Server", JOptionPane.YES_NO_OPTION);
-            if (ok == JOptionPane.YES_OPTION) shutdownServer();
-        });
 
-        btns.add(openWebBtn);
-        btns.add(openTvBtn);
+        if (!"tcp".equals(runtime.mode())) btns.add(openTvBtn);
         btns.add(copyLanBtn);
         btns.add(pingDbBtn);
         btns.add(pauseBtn);
         btns.add(kickBtn);
-        btns.add(stopBtn);
-        bar.add(btns, BorderLayout.SOUTH);
+        bar.add(btns, BorderLayout.EAST);
         return bar;
+    }
+
+    private void handleStartServer() {
+        if (runtime.isRunning()) return;
+        String chosenIp = String.valueOf(ipCombo.getEditor().getItem());
+        int tcpPort = ((Number) tcpPortSpinner.getValue()).intValue();
+        int webPort = ((Number) webPortSpinner.getValue()).intValue();
+        try {
+            runtime.start(chosenIp, tcpPort, webPort);
+            refreshNow(true);
+        } catch (Exception ex) {
+            JOptionPane.showMessageDialog(this,
+                "Không thể khởi động Server tại " + ServerRuntime.extractBindIp(chosenIp) + ":\n" + ex.getMessage()
+                + "\n\nGợi ý: Hãy chọn '0.0.0.0' hoặc đúng IP Wi-Fi đang có trên máy này, và kiểm tra cổng chưa bị chiếm.",
+                "Lỗi khởi động Server", JOptionPane.ERROR_MESSAGE);
+        }
+    }
+
+    private void handleStopServer() {
+        if (!runtime.isRunning()) return;
+        runtime.stop();
+        refreshNow(false);
     }
 
     private JPanel buildKpiRow() {
@@ -314,6 +409,20 @@ final class ServerMonitorGui extends JFrame {
         return card;
     }
 
+    private static JSpinner makePortSpinner(int val) {
+        JSpinner sp = new JSpinner(new SpinnerNumberModel(val, 1, 65535, 1));
+        sp.setEditor(new JSpinner.NumberEditor(sp, "#"));
+        sp.setPreferredSize(new Dimension(78, 30));
+        if (sp.getEditor() instanceof JSpinner.DefaultEditor de) {
+            de.getTextField().setBackground(BG_DARK);
+            de.getTextField().setForeground(TEXT_MAIN);
+            de.getTextField().setDisabledTextColor(TEXT_MUTED);
+            de.getTextField().setCaretColor(EMERALD);
+            de.getTextField().setFont(new Font("Consolas", Font.BOLD, 12));
+        }
+        return sp;
+    }
+
     private static JTable styleTable(JTable t) {
         t.setBackground(BG_DARK);
         t.setForeground(TEXT_MAIN);
@@ -346,7 +455,14 @@ final class ServerMonitorGui extends JFrame {
     }
 
     private static JButton makeButton(String text, Color bg) {
-        JButton b = new JButton(text);
+        JButton b = new JButton(text) {
+            @Override
+            public void setEnabled(boolean enabled) {
+                super.setEnabled(enabled);
+                setBackground(enabled ? bg : new Color(0x23, 0x33, 0x2A));
+                setForeground(enabled ? Color.WHITE : new Color(0x75, 0x8F, 0x7F));
+            }
+        };
         b.setBackground(bg);
         b.setForeground(Color.WHITE);
         b.setFocusPainted(false);
@@ -354,13 +470,14 @@ final class ServerMonitorGui extends JFrame {
         b.setOpaque(true);
         b.setBorderPainted(true);
         b.setBorder(BorderFactory.createCompoundBorder(
-            BorderFactory.createLineBorder(BORDER_SUBTLE), new EmptyBorder(5, 11, 5, 11)));
+            BorderFactory.createLineBorder(BORDER_SUBTLE), new EmptyBorder(6, 12, 6, 12)));
         b.setFont(new Font("Segoe UI", Font.BOLD, 12));
         b.setCursor(Cursor.getPredefinedCursor(Cursor.HAND_CURSOR));
         return b;
     }
 
     private void kickSelectedPeer() {
+        if (!runtime.isRunning() || runtime.tcpServer() == null) return;
         int row = peerTable.getSelectedRow();
         if (row < 0) {
             JOptionPane.showMessageDialog(this, "Vui lòng chọn 1 dòng Client trong bảng để ngắt phiên.", "Chưa chọn phiên", JOptionPane.WARNING_MESSAGE);
@@ -368,7 +485,7 @@ final class ServerMonitorGui extends JFrame {
         }
         long peerId = Long.parseLong(String.valueOf(peerModel.getValueAt(row, 0)));
         String uname = String.valueOf(peerModel.getValueAt(row, 2));
-        boolean kicked = tcpServer.kickPeer(peerId, null, "Ngắt kết nối từ Server Console");
+        boolean kicked = runtime.tcpServer().kickPeer(peerId, null, "Ngắt kết nối từ Server Console");
         if (kicked) {
             JOptionPane.showMessageDialog(this, "Đã ngắt kết nối Peer #" + peerId + " (" + uname + ").", "Đã ngắt phiên", JOptionPane.INFORMATION_MESSAGE);
         } else {
@@ -385,45 +502,76 @@ final class ServerMonitorGui extends JFrame {
         }
     }
 
-    private void shutdownServer() {
+    private void exitCompletely() {
         refreshTimer.stop();
         dispose();
         new Thread(() -> {
-            if (onShutdown != null) onShutdown.run();
+            runtime.close();
             System.exit(0);
         }, "clinic-gui-shutdown").start();
     }
 
     @SuppressWarnings("unchecked")
     private void refreshNow(boolean forceDb) {
-        Map<String, Object> snap = monitor.snapshot(tcpServer, db, -1L, forceDb);
+        boolean isRun = runtime.isRunning();
+        ServerMonitor mon = runtime.monitor();
+        Map<String, Object> snap = mon.snapshot(runtime.tcpServer(), runtime.db(), -1L, forceDb);
         boolean paused = Boolean.TRUE.equals(snap.get("paused"));
-        statusBadge.setText(paused ? " ⏸ TẠM CHẶN YÊU CẦU " : " ● ĐANG HOẠT ĐỘNG ");
-        statusBadge.setBackground(paused ? new Color(0x4A, 0x34, 0x0E) : new Color(0x14, 0x45, 0x2B));
-        statusBadge.setForeground(paused ? AMBER : EMERALD);
+
+        // Enable IP/Port editing ONLY when Server is stopped; disable while running (just like reference screenshot!)
+        ipCombo.setEnabled(!isRun);
+        tcpPortSpinner.setEnabled(!isRun);
+        webPortSpinner.setEnabled(!isRun && !"tcp".equals(runtime.mode()));
+        startBtn.setEnabled(!isRun);
+        stopBtn.setEnabled(isRun);
+        openWebBtn.setEnabled(isRun && !"tcp".equals(runtime.mode()));
+        pauseBtn.setEnabled(isRun);
+        kickBtn.setEnabled(isRun);
+
+        if (!isRun) {
+            statusBadge.setText(" ● TRẠNG THÁI: ĐÃ DỪNG ");
+            statusBadge.setBackground(new Color(0x4A, 0x1D, 0x1D));
+            statusBadge.setForeground(CORAL);
+        } else if (paused) {
+            statusBadge.setText(" ⏸ TẠM CHẶN YÊU CẦU ");
+            statusBadge.setBackground(new Color(0x4A, 0x34, 0x0E));
+            statusBadge.setForeground(AMBER);
+        } else {
+            String portInfo = "tcp".equals(runtime.mode())
+                ? ("TCP " + runtime.activeTcpPort())
+                : ("TCP " + runtime.activeTcpPort() + " · WEB " + runtime.activeWebPort());
+            statusBadge.setText(" ● ĐANG CHẠY (" + portInfo + ") ");
+            statusBadge.setBackground(new Color(0x14, 0x45, 0x2B));
+            statusBadge.setForeground(EMERALD);
+        }
         pauseBtn.setText(paused ? "Mở lại nhận lệnh" : "Tạm dừng nhận lệnh");
 
-        String m = String.valueOf(snap.get("mode"));
-        modeBadge.setText("tcp".equals(m) ? " MODE: 2 MÁY (TCP SERVER) " : " MODE: 1 MÁY (ALL-IN-ONE) ");
-        uptimeLabel.setText("Uptime: " + ServerMonitor.formatUptime(((Number) snap.get("uptimeSeconds")).longValue()));
+        modeBadge.setText("tcp".equals(runtime.mode()) ? " MODE: 2 MÁY (TCP SERVER) " : " MODE: 1 MÁY (ALL-IN-ONE) ");
+        uptimeLabel.setText("Uptime: " + (isRun ? ServerMonitor.formatUptime(((Number) snap.get("uptimeSeconds")).longValue()) : "00:00:00"));
 
         boolean dbOk = Boolean.TRUE.equals(snap.get("dbOk"));
         long dbMs = ((Number) snap.get("dbLatencyMs")).longValue();
         dbLabel.setText(dbOk ? ("MySQL: OK (" + dbMs + " ms)") : "MySQL: MẤT KẾT NỐI!");
         dbLabel.setForeground(dbOk ? EMERALD : CORAL);
 
-        List<String> lanUrls = (List<String>) snap.get("lanUrls");
-        latestLanUrl = lanUrls.isEmpty() ? "" : lanUrls.get(0);
-        String tcpEp = String.valueOf(snap.get("tcpEndpoint"));
-        String webText = lanUrls.isEmpty() ? "Web: http://localhost:8080" : ("LAN: " + String.join(" | ", lanUrls));
-        networkLabel.setText("TCP: " + tcpEp + ("tcp".equals(m) ? "  (Chờ Web Client kết nối)" : ("   •   " + webText)));
+        if (!isRun) {
+            networkLabel.setText("Server đang dừng — Hãy chọn/nhập IP Lắng nghe & Port rồi bấm '▶ Khởi Động Server'.");
+            networkLabel.setForeground(AMBER);
+        } else if ("tcp".equals(runtime.mode())) {
+            networkLabel.setText("TCP Máy 1 đang nghe: " + runtime.activeBindIp() + ":" + runtime.activeTcpPort()
+                + "  •  Máy 2 nhập IP này vào Client để kết nối!");
+            networkLabel.setForeground(EMERALD);
+        } else {
+            networkLabel.setText("Link Máy 2 / Điện thoại: " + runtime.preferredClient2Url()
+                + "   •   TCP: " + runtime.activeBindIp() + ":" + runtime.activeTcpPort());
+            networkLabel.setForeground(EMERALD);
+        }
 
         kpiPeersVal.setText(snap.get("activePeers") + " / " + snap.get("authenticatedPeers") + " user");
         kpiReqsVal.setText(String.valueOf(snap.get("totalRequests")));
         kpiRateVal.setText(snap.get("successRate") + "%");
         kpiLatencyVal.setText(snap.get("avgLatencyMs") + " ms");
 
-        // Preserve selected peerId across 1s refreshes
         Long selectedPeerId = null;
         int selRow = peerTable.getSelectedRow();
         if (selRow >= 0 && selRow < peerModel.getRowCount()) {
@@ -442,7 +590,6 @@ final class ServerMonitorGui extends JFrame {
         }
         if (restoreIdx >= 0) peerTable.setRowSelectionInterval(restoreIdx, restoreIdx);
 
-        // Update logs with live filter
         String q = logFilterField.getText().trim().toLowerCase();
         logModel.setRowCount(0);
         List<Map<String, Object>> logs = (List<Map<String, Object>>) snap.get("logs");
@@ -543,7 +690,6 @@ final class ServerMonitorGui extends JFrame {
                     }
                 }
             }
-            // Legend
             g2.setColor(EMERALD); g2.fillRect(padL, 6, 9, 9);
             g2.setColor(TEXT_MUTED); g2.drawString("OK", padL + 13, 14);
             g2.setColor(CORAL); g2.fillRect(padL + 40, 6, 9, 9);

@@ -1,15 +1,23 @@
 # Đồ án Cơ sở 4 — ClinicBook Web v3.2
 > **Hệ thống Quản lý & Đặt lịch Phòng khám Đa khoa theo mô hình Client–Server (TCP Socket Server + Cửa sổ Giao diện Server Monitor + HTTP Web Client) tích hợp Trợ lý AI (Google Gemini / OpenAI)**
 
+### 🖥️ Nút Chạy SERVER riêng (Máy 1 — Máy Chủ)
 <p align="left">
-  <a href="http://localhost:8080"><img src="https://img.shields.io/badge/%E2%96%B6%20M%E1%BB%9F%20Web%20Client-localhost%3A8080-2f7a4d?style=for-the-badge" alt="Mở Web Client"></a>
-  <a href="http://localhost:8080/#tv-queue"><img src="https://img.shields.io/badge/%F0%9F%93%BA%20B%E1%BA%A3ng%20ch%E1%BB%9D%20TV-%23tv--queue-1d432e?style=for-the-badge" alt="Bảng chờ TV"></a>
+  <a href="#c%C3%A1ch-1-khuy%C3%AAn-d%C3%B9ng--m%C3%A1y-1-ch%E1%BA%A1y-server-m%C3%A1y-2-ch%E1%BB%89-nh%E1%BA%ADp-link-web"><img src="https://img.shields.io/badge/%E2%96%B6%20CH%E1%BA%A0Y%20SERVER%20CH%C3%8DNH-ClinicBook%20Main%20(TCP%205000%20%2B%20Web%208080)-166534?style=for-the-badge" alt="Chạy Server chính"></a>
+  <a href="#c%C3%A1ch-2-t%C3%B9y-ch%E1%BB%8Dn-t%C3%A1ch-ri%C3%AAng-2-ti%E1%BA%BFn-tr%C3%ACnh-java-tr%C3%AAn-2-m%C3%A1y"><img src="https://img.shields.io/badge/%E2%96%B6%20CH%E1%BA%A0Y%20TCP%20SERVER%20RI%C3%8ANG-M%C3%A1y%201%20(Port%205000)-0f766e?style=for-the-badge" alt="Chạy TCP Server riêng"></a>
   <a href="http://127.0.0.1:81/phpmyadmin/index.php?route=/database/structure&db=clinicbook_db"><img src="https://img.shields.io/badge/%F0%9F%97%84%EF%B8%8F%20XAMPP%20phpMyAdmin-clinicbook__db-d97706?style=for-the-badge" alt="phpMyAdmin"></a>
-  <a href="https://aistudio.google.com/apikey"><img src="https://img.shields.io/badge/%F0%9F%A4%96%20L%E1%BA%A5y%20Gemini%20API%20Key-AI%20Studio-2563eb?style=for-the-badge" alt="Gemini API Key"></a>
+</p>
+
+### 🌐 Nút Mở / Chạy WEB CLIENT riêng (Máy 2 / Trình duyệt)
+<p align="left">
+  <a href="http://localhost:8080"><img src="https://img.shields.io/badge/%F0%9F%8C%90%20M%E1%BB%9E%20WEB%20CLIENT%20NGAY-http%3A%2F%2Flocalhost%3A8080-1d4ed8?style=for-the-badge" alt="Mở Web Client"></a>
+  <a href="http://localhost:8080/#tv-queue"><img src="https://img.shields.io/badge/%F0%9F%93%BA%20M%E1%BB%9E%20B%E1%BA%A2NG%20CH%E1%BB%9C%20TV-%23tv--queue-1e40af?style=for-the-badge" alt="Bảng chờ TV"></a>
+  <a href="#c%C3%A1ch-2-t%C3%B9y-ch%E1%BB%8Dn-t%C3%A1ch-ri%C3%AAng-2-ti%E1%BA%BFn-tr%C3%ACnh-java-tr%C3%AAn-2-m%C3%A1y"><img src="https://img.shields.io/badge/%E2%96%B6%20CH%E1%BA%A0Y%20WEB%20CLIENT%20GATEWAY%20RI%C3%8ANG-M%C3%A1y%202%20(Nh%E1%BA%ADp%20IP%20M%C3%A1y%201)-2563eb?style=for-the-badge" alt="Chạy Web Client riêng"></a>
+  <a href="https://aistudio.google.com/apikey"><img src="https://img.shields.io/badge/%F0%9F%A4%96%20L%E1%BA%A5y%20Gemini%20API%20Key-AI%20Studio-6b21a8?style=for-the-badge" alt="Gemini API Key"></a>
 </p>
 
 <p align="left">
-  <a href="#1-n%C3%BAt-nh%E1%BA%A5n-ch%E1%BA%A1y-nhanh-trong-intellij-idea-1-m%C3%A1y--2-m%C3%A1y-th%E1%BA%ADt"><img src="https://img.shields.io/badge/%E2%96%B6%20H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20ch%E1%BA%A1y%201%20%26%202%20M%C3%A1y-166534?style=flat-square" alt="Chạy 1 & 2 máy"></a>
+  <a href="#1-n%C3%BAt-nh%E1%BA%A5n-ch%E1%BA%A1y-server-ri%C3%AAng--web-client-ri%C3%AAng-trong-intellij-idea"><img src="https://img.shields.io/badge/%E2%96%B6%20H%C6%B0%E1%BB%9Bng%20d%E1%BA%ABn%20ch%E1%BA%A1y%20Server%20%26%20Web-166534?style=flat-square" alt="Hướng dẫn chạy"></a>
   <a href="#2-s%C6%A1-%C4%91%E1%BB%93-ki%E1%BA%BFn-tr%C3%BAc--c%E1%BA%A5u-tr%C3%BAc-th%C6%B0-m%E1%BB%A5c"><img src="https://img.shields.io/badge/%F0%9F%97%BA%EF%B8%8F%20S%C6%A1%20%C4%91%E1%BB%93%20c%E1%BA%A5u%20tr%C3%BAc-1e40af?style=flat-square" alt="Sơ đồ cấu trúc"></a>
   <a href="#3-ch%E1%BB%A9c-n%C4%83ng-n%E1%BA%B1m-%E1%BB%9F-file-n%C3%A0o-%C3%A1nh-x%E1%BA%A1-%C4%91%E1%BA%A7y-%C4%91%E1%BB%A7"><img src="https://img.shields.io/badge/%F0%9F%93%82%20Ch%E1%BB%A9c%20n%C4%83ng%20%E2%86%92%20File-0f766e?style=flat-square" alt="Ánh xạ file"></a>
   <a href="#4-gi%E1%BA%A3i-th%C3%ADch-chi-ti%E1%BA%BFt-25-b%E1%BA%A3ng--5-view-trong-database-clinicbook_db"><img src="https://img.shields.io/badge/%F0%9F%97%83%EF%B8%8F%20Gi%E1%BA%A3i%20th%C3%ADch%2025%20B%E1%BA%A3ng%20Database-9a3412?style=flat-square" alt="Database"></a>
@@ -18,32 +26,30 @@
 
 ---
 
-## 1. Nút nhấn chạy nhanh trong IntelliJ IDEA (1 Máy & 2 Máy thật)
+## 1. Nút nhấn chạy SERVER riêng & WEB CLIENT riêng trong IntelliJ IDEA
 
-Dự án đã tích hợp sẵn **4 cấu hình chạy 1-click (Run Configurations)** ngay trên thanh công cụ **IntelliJ IDEA** (thư mục [`.idea/runConfigurations/`](.idea/runConfigurations/)). Bạn chỉ cần chọn cấu hình ở góc trên phải IntelliJ và bấm nút **▶ Run** (màu xanh lá):
+Dự án đã cài sẵn **4 cấu hình chạy 1-click** trong thư mục [`.idea/runConfigurations/`](.idea/runConfigurations/). Mở dự án bằng **IntelliJ IDEA**, chọn đúng nút trên thanh công cụ góc trên phải rồi bấm **▶ Run**:
 
-| Nút cấu hình trong IntelliJ IDEA | Chế độ | Khi bấm **▶ Run** sẽ mở ra gì? | Dùng khi nào? |
+| Nhóm | Nút trong IntelliJ IDEA | Chức năng | Máy 2 cần làm gì? |
 | :--- | :--- | :--- | :--- |
-| **`▶ ClinicBook Main`** | `all` (1 máy) | Mở **Cửa sổ Giao diện Server Console (Swing)** + lắng nghe **TCP `:5000`** + **Web `0.0.0.0:8080`** (tự nhận mọi IP Wi-Fi/LAN) | Demo trên **1 laptop** hoặc **Máy 1 làm Server + Điện thoại/Máy 2 mở trình duyệt vào `http://<IP-Máy-1>:8080`** |
-| **`▶ ClinicBook TCP Server (2-Machine Mode)`** | `tcp` (Máy 1) | Mở **Cửa sổ Giao diện Server Console (Swing)** + chỉ lắng nghe **TCP Socket `0.0.0.0:5000`** + kết nối MySQL | Demo **2 máy tách biệt**: chạy trên **Máy 1 (Máy chủ)** |
-| **`▶ ClinicBook Web Gateway (Client Mode)`** | `web` (Máy 2) | Chạy **Web Client Gateway `:8080`** kết nối TCP sang `CLINIC_TCP_HOST` của Máy 1 | Demo **2 máy tách biệt**: sửa `CLINIC_TCP_HOST=<IP-Máy-1>` trong Run Config rồi chạy trên **Máy 2 (Máy khách)** |
-| **`▶ ClinicBook Unit Tests`** | JUnit 5 | Chạy toàn bộ **8 ca kiểm thử đơn vị** (`ClinicBookUnitTest`) ngay trong IntelliJ | Kiểm tra tự động thuật toán chia slot, chống trùng lịch, mã hóa BCrypt, AI & ServerMonitor |
+| **🖥️ SERVER (Khuyên dùng)** | **`▶ ClinicBook Main`** (`all`) | Bật **Cửa sổ Giao diện Server Console** (chọn/gõ IP mạng thật, chỉnh Port TCP `5000` & Port Web `8080`, bấm Khởi Động / Dừng / Mở Trình Duyệt) | **KHÔNG cần chạy code!** Chỉ mở Chrome hoặc điện thoại gõ link **`http://<IP-Máy-1>:8080`** |
+| **🖥️ SERVER riêng (2 máy Java)** | **`▶ ClinicBook TCP Server (2-Machine Mode)`** (`tcp`) | Chỉ bật **TCP Socket Server `:5000`** + Cửa sổ Server Console trên Máy 1 *(tắt cổng Web trên Máy 1)* | Chạy nút Web Client Gateway bên dưới trên Máy 2 |
+| **🌐 WEB CLIENT riêng (2 máy Java)** | **`▶ ClinicBook Web Gateway (Client Mode)`** (`web`) | Mở cửa sổ **`ClinicBook Client Gateway`** trên Máy 2 có ô **nhập IP Máy 1** → bấm **`▶ Kết Nối & Chạy Client`** | Mở trình duyệt **`http://localhost:8080`** trên Máy 2 |
+| **🧪 KIỂM THỬ** | **`▶ ClinicBook Unit Tests`** | Chạy bộ **9 ca kiểm thử đơn vị JUnit 5** ngay trong IntelliJ | — |
 
-### Các bước chuẩn bị nhanh (3 phút)
-1. **Khởi động XAMPP & Import Database qua phpMyAdmin**:
-   - Mở **XAMPP Control Panel** → bấm **Start** cho **Apache** và **MySQL**.
-   - Truy cập **phpMyAdmin**, tạo database `clinicbook_db` (`utf8mb4_unicode_ci`) và **Import** file [`clinicbook_db.sql`](clinicbook_db.sql).
-2. **Tạo file cấu hình cục bộ**:
-   - Sao chép [`ClinicBook-Web/.env.example`](ClinicBook-Web/.env.example) thành `ClinicBook-Web/.env.local` và điền thông tin MySQL (`CLINIC_DB_USER`, `CLINIC_DB_PASSWORD`).
-   - Để bật **Chat AI & Tóm tắt phiếu trước khám tự trả lời thật**: đăng nhập **Admin → Cài đặt phòng khám → `gemini_api_key`** dán khóa Google AI Studio (`AIza...` hoặc `AQ...`), lưu xong có hiệu lực ngay lập tức.
-3. **Bấm nút `▶ Run` trong IntelliJ IDEA**:
-   - Chọn **`ClinicBook Main`** → bấm **▶**.
-   - Cửa sổ **ClinicBook Server Console** tự động bật lên kèm nút bấm **`Mở Web Client`**, **`Bảng chờ TV`**, **`Copy LAN URL`**, **`Ping MySQL`**, **`Tạm dừng bảo trì`**, **`Ngắt phiên (Kick)`**, **`Dừng Server`**.
+### Cách 1 (Khuyên dùng) — Máy 1 chạy Server, Máy 2 CHỈ nhập link Web
+1. **Trên Máy 1 (Máy Chủ):**
+   - Bật **Apache** & **MySQL** trong **XAMPP**, import [`clinicbook_db.sql`](clinicbook_db.sql) qua **phpMyAdmin** (tạo DB `clinicbook_db`).
+   - Sao chép [`ClinicBook-Web/.env.example`](ClinicBook-Web/.env.example) → `ClinicBook-Web/.env.local` điền thông tin MySQL.
+   - Mở IntelliJ IDEA → chọn **`▶ ClinicBook Main`** → bấm **Run**.
+   - Cửa sổ **ClinicBook Server Console** mở ra: tại dãy đầu chọn **`0.0.0.0 (Mọi card mạng - 2 Laptop / ĐT)`** *(hoặc gõ thẳng IP Wi-Fi thật của Máy 1)* → bấm **`▶ Khởi Động Server`** → xem dòng **`Link Máy 2 / Điện thoại: http://<IP-Máy-1>:8080`** (có nút **`Copy Link Máy 2`**).
+2. **Trên Máy 2 hoặc Điện thoại (cùng Wi-Fi với Máy 1):**
+   - **Không cần cài Java, không cần IntelliJ, không cần XAMPP!**
+   - Mở Chrome/Safari gõ đúng link **`http://<IP-Máy-1>:8080`** → đăng nhập và sử dụng web; mọi thao tác sẽ hiện **IP thật của Máy 2 + log gói tin + biểu đồ lưu lượng** ngay trên cửa sổ Server ở Máy 1!
 
-### Cách chạy 2 máy thật (Client–Server qua Wi-Fi / LAN)
-- **Máy 1 (Server)**: Chạy **`ClinicBook TCP Server (2-Machine Mode)`** → cửa sổ Server Console hiện IP LAN (ví dụ `192.168.1.8:5000`). *(Đảm bảo Windows Firewall mở cổng TCP `5000`)*.
-- **Máy 2 (Client)**: Mở Run Configuration **`ClinicBook Web Gateway (Client Mode)`** → đổi biến môi trường `CLINIC_TCP_HOST=192.168.1.8` → bấm **▶ Run** → mở trình duyệt `http://localhost:8080`.
-- Mọi thao tác đăng nhập, đặt lịch, check-in, khám bệnh, chat AI ở **Máy 2** đều đi qua **TCP Socket cổng `5000`** sang **Máy 1** và hiển thị **IP thật + tài khoản + log gói tin + biểu đồ lưu lượng theo thời gian thực** trên cả **Cửa sổ Server Console (Máy 1)** lẫn tab **Admin → Giám sát Server**!
+### Cách 2 (Tùy chọn tách riêng 2 tiến trình Java trên 2 máy)
+1. **Máy 1 (Server):** Chạy **`▶ ClinicBook TCP Server (2-Machine Mode)`** → chọn `0.0.0.0` (hoặc IP Wi-Fi Máy 1), Port TCP `5000` → bấm **`▶ Khởi Động Server`**. *(Cho phép cổng `5000` qua Windows Firewall)*.
+2. **Máy 2 (Client — KHÔNG cần XAMPP/MySQL):** Chạy **`▶ ClinicBook Web Gateway (Client Mode)`** → cửa sổ **`ClinicBook Client Gateway`** bật lên → gõ **IP Máy 1** vào ô `IP Máy 1 (Server)` → bấm **`▶ Kết Nối & Chạy Client`** → tự mở Chrome vào `http://localhost:8080`.
 
 ---
 
@@ -131,7 +137,9 @@ ClinicBook-Web-20261221T084004Z-1-001/
 
 | Tệp mã nguồn | Nhóm chức năng chính |
 | :--- | :--- |
-| [`Main.java`](ClinicBook-Web/src/main/java/com/clinicbook/Main.java) | Điểm khởi chạy chương trình; đọc `.env.local` & biến môi trường; rẽ nhánh 3 chế độ `all` / `tcp` / `web`; tự phát hiện IP LAN IPv4 động; khởi động `ServerMonitorGui`. |
+| [`Main.java`](ClinicBook-Web/src/main/java/com/clinicbook/Main.java) | Điểm khởi chạy chương trình; đọc `.env.local` & biến môi trường; rẽ nhánh 3 chế độ `all` / `tcp` / `web`; tự phát hiện IP LAN IPv4 động; mở `ServerMonitorGui` (Máy 1) hoặc `ClientLauncherGui` (Máy 2). |
+| [`ServerRuntime.java`](ClinicBook-Web/src/main/java/com/clinicbook/ServerRuntime.java) | Bộ quản lý vòng đời Khởi Động / Dừng / Đổi IP & Port trực tiếp (`start`, `stop`, `extractBindIp`, `probeTcp`) không cần tắt cửa sổ Server Console. |
+| [`ClientLauncherGui.java`](ClinicBook-Web/src/main/java/com/clinicbook/ClientLauncherGui.java) | **Cửa sổ kết nối cho Máy 2** (`mode=web`): nhập IP Máy 1 + Port TCP/Web, kiểm tra kết nối tới Máy 1 và bấm 1 nút mở trình duyệt Web Client. |
 | [`TcpServer.java`](ClinicBook-Web/src/main/java/com/clinicbook/TcpServer.java) | **TCP Socket Server đa luồng** (`ServerSocket :5000`, `Semaphore(128)`); quản lý danh sách `Peer` đang kết nối, phát thông báo realtime (`NOTIFICATION`), xử lý `SERVER_MONITOR` / `SERVER_KICK` / `SERVER_TOGGLE_PAUSE` / `SERVER_CLEAR_LOGS`, thu hồi phiên (`AUTH_REVOKED`). |
 | [`ServerMonitor.java`](ClinicBook-Web/src/main/java/com/clinicbook/ServerMonitor.java) | Bộ thu thập số liệu thời gian thực (thread-safe): đếm request OK/lỗi, độ trễ trung bình, biểu đồ 12 mốc × 10 giây, bộ đệm 250 log gói tin gần nhất, ping MySQL, trạng thái tạm dừng bảo trì. |
 | [`ServerMonitorGui.java`](ClinicBook-Web/src/main/java/com/clinicbook/ServerMonitorGui.java) | **Cửa sổ Giao diện Server Desktop (Java Swing)** hiển thị trên Máy Server: KPI trực tiếp, bảng Client đang online + nút **Ngắt phiên (Kick)**, biểu đồ lưu lượng Graphics2D, bảng log TCP lọc theo từ khóa, nút mở trình duyệt/TV/dừng Server. |
@@ -166,7 +174,7 @@ ClinicBook-Web-20261221T084004Z-1-001/
 
 | Tệp mã nguồn | Nhóm chức năng chính |
 | :--- | :--- |
-| [`ClinicBookUnitTest.java`](ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java) | 8 ca kiểm thử JUnit 5: validate `Input`, giao thức `Wire`, kiểm chứng chống bịa đặt `OpenAiIntake`, chia slot & phát hiện `PATIENT_CONFLICT` trong `Booking`, `BCrypt`, ưu tiên provider & che khóa `AiAssistant`, tri thức nội bộ AI, và thống kê/lưu lượng/tạm dừng `ServerMonitor`. |
+| [`ClinicBookUnitTest.java`](ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java) | 9 ca kiểm thử JUnit 5: validate `Input`, giao thức `Wire`, kiểm chứng chống bịa đặt `OpenAiIntake`, chia slot & phát hiện `PATIENT_CONFLICT` trong `Booking`, `BCrypt`, ưu tiên provider & che khóa `AiAssistant`, tri thức nội bộ AI, thống kê/lưu lượng/tạm dừng `ServerMonitor`, và chuẩn hóa IP lắng nghe `ServerRuntime`. |
 | [`clinicbook_db.sql`](clinicbook_db.sql) | Bản xuất chuẩn đầy đủ 25 bảng + 5 Views + dữ liệu demo sạch (đã ẩn khóa API bí mật), dùng để Import 1 bước qua **XAMPP phpMyAdmin**. |
 | [`ClinicBook-Web/database/01..11`](ClinicBook-Web/database/) | 11 file migration theo lịch sử phát triển (khởi tạo schema `01`, dữ liệu mẫu `02`, khóa & nâng cấp `03..10`, sửa logic khám hộ người thân `11_fix_clinical_logic.sql`). |
 
