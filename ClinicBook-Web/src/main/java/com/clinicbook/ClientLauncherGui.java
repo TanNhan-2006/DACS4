@@ -36,7 +36,11 @@ final class ClientLauncherGui extends JFrame {
 
     private final String listenHost;
     private final String originConfig;
+    private final JLabel portHintLabel = makeLbl("");
     private volatile WebGateway gateway;
+    private volatile String connectedServerIp;
+    private volatile int connectedTcpPort;
+    private final javax.swing.Timer heartbeatTimer;
 
     private ClientLauncherGui(String initialServerIp, int initialTcpPort, String listenHost, int initialWebPort, String originConfig) {
         super("ClinicBook Client Gateway (Máy 2) — Kết nối tới Máy 1 Server");
@@ -101,9 +105,10 @@ final class ClientLauncherGui extends JFrame {
         gc.gridx = 0; gc.gridy = 1; form.add(makeLbl("Port Web Máy 2:"), gc);
         gc.gridx = 1; form.add(webPortSpinner, gc);
         gc.gridx = 2; gc.gridwidth = 2;
-        JLabel hint = makeLbl("Trình duyệt máy 2 mở http://localhost:" + initialWebPort);
-        hint.setForeground(TEXT_MUTED);
-        form.add(hint, gc);
+        portHintLabel.setText("Trình duyệt máy 2 mở http://localhost:" + initialWebPort);
+        portHintLabel.setForeground(TEXT_MUTED);
+        webPortSpinner.addChangeListener(e -> portHintLabel.setText("Trình duyệt máy 2 mở http://localhost:" + webPortSpinner.getValue()));
+        form.add(portHintLabel, gc);
 
         root.add(form);
         root.add(Box.createVerticalStrut(10));
@@ -127,8 +132,12 @@ final class ClientLauncherGui extends JFrame {
         root.add(infoLabel);
         add(root, BorderLayout.CENTER);
 
+        heartbeatTimer = new javax.swing.Timer(5000, e -> checkHeartbeat());
+        heartbeatTimer.start();
+
         addWindowListener(new WindowAdapter() {
             @Override public void windowClosing(WindowEvent e) {
+                heartbeatTimer.stop();
                 doDisconnect();
                 dispose();
                 System.exit(0);
@@ -178,6 +187,8 @@ final class ClientLauncherGui extends JFrame {
             List<String> lanIps = Main.detectLanIpv4();
             gateway = new WebGateway(listenHost, webPort, ip, tcpPort, originConfig, "web", lanIps);
             gateway.start();
+            connectedServerIp = ip;
+            connectedTcpPort = tcpPort;
             serverIpField.setEnabled(false);
             tcpPortSpinner.setEnabled(false);
             webPortSpinner.setEnabled(false);
@@ -195,7 +206,30 @@ final class ClientLauncherGui extends JFrame {
         }
     }
 
+    private void checkHeartbeat() {
+        if (gateway == null || connectedServerIp == null) return;
+        final String ip = connectedServerIp;
+        final int port = connectedTcpPort;
+        new Thread(() -> {
+            boolean alive = ServerRuntime.probeTcp(ip, port, 1200);
+            SwingUtilities.invokeLater(() -> {
+                if (gateway == null) return;
+                if (alive) {
+                    statusBadge.setText(" ● ĐÃ KẾT NỐI TỚI " + ip + ":" + port + " ");
+                    statusBadge.setBackground(new Color(0x14, 0x45, 0x2B));
+                    statusBadge.setForeground(EMERALD);
+                } else {
+                    statusBadge.setText(" ● MẤT KẾT NỐI MÁY 1 (" + ip + ":" + port + ") ");
+                    statusBadge.setBackground(new Color(0x4A, 0x1D, 0x1D));
+                    statusBadge.setForeground(new Color(0xF8, 0x71, 0x71));
+                    infoLabel.setText("Không liên lạc được với Máy 1! Hãy kiểm tra Máy 1 đã bật Server và chung mạng Wi-Fi chưa.");
+                }
+            });
+        }, "clinic-client-heartbeat").start();
+    }
+
     private void doDisconnect() {
+        connectedServerIp = null;
         if (gateway != null) {
             try { gateway.close(); } catch (Exception ignored) {}
             gateway = null;

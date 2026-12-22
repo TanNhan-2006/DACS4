@@ -305,6 +305,13 @@ final class Catalog {
         long id = in.id("id");
         var row = found(one(c, "SELECT patient_id FROM patient_relatives WHERE id=? FOR UPDATE", id));
         if (u.role().equals(PATIENT) && num(row, "patient_id") != u.profileId()) forbidden();
+        if (one(c, """
+            SELECT id FROM appointments
+            WHERE relative_id=? AND appointment_date>=CURRENT_DATE
+              AND status IN ('PENDING','CONFIRMED','CHECKED_IN','IN_PROGRESS') LIMIT 1
+            """, id) != null) {
+            throw state("Không thể xóa hồ sơ người thân đang có lịch khám sắp tới hoặc đang khám. Vui lòng hủy hoặc hoàn thành lịch trước.");
+        }
         update(c, "DELETE FROM patient_relatives WHERE id=?", id);
         return id;
     }

@@ -516,10 +516,8 @@ async function render(showLoading = false) {
     }
     if (view.action === 'STATISTICS') {
       lastStatsResult = result;
-      if (!networkInfoCache) {
-        try { networkInfoCache = await (await fetch('/api/network-info')).json(); } catch {}
-        if (seq !== loadSequence || !user) return;
-      }
+      try { networkInfoCache = await (await fetch('/api/network-info')).json(); } catch {}
+      if (seq !== loadSequence || !user) return;
       wrapper.append(stats(result));
     }
     if (selected === 'settings') {
@@ -686,8 +684,11 @@ function stats(result) {
   }
   if (networkInfoCache) {
     const netBar = node('div', undefined, 'alert-banner info');
+    const localPill = networkInfoCache.localUrl ? `<span class="network-pill">${esc(networkInfoCache.localUrl)}</span>` : '';
     const lanList = (networkInfoCache.lanUrls || []).map(u => `<span class="network-pill">${esc(u)}</span>`).join('');
-    netBar.innerHTML = `<div><strong>🌐 Địa chỉ truy cập Mạng LAN / Client–Server</strong> (TCP Socket: <code>${esc(networkInfoCache.tcpEndpoint)}</code> · Phiên đang mở: <strong>${Number(networkInfoCache.activeSessions || 0)}</strong>)<div class="network-urls"><span class="network-pill">${esc(networkInfoCache.localUrl)}</span>${lanList}</div></div>`;
+    const note = (!networkInfoCache.lanUrls || !networkInfoCache.lanUrls.length)
+      ? '<span class="network-pill">Chỉ máy cục bộ (chọn 0.0.0.0 để Máy 2 truy cập)</span>' : lanList;
+    netBar.innerHTML = `<div><strong>🌐 Địa chỉ truy cập Mạng LAN / Client–Server</strong> (TCP Socket: <code>${esc(networkInfoCache.tcpEndpoint)}</code> · Phiên đang mở: <strong>${Number(networkInfoCache.activeSessions || 0)}</strong>)<div class="network-urls">${localPill}${note}</div></div>`;
     root.append(netBar);
   }
 

@@ -114,7 +114,10 @@ final class ServerRuntime implements AutoCloseable {
 
     String preferredClient2Url() {
         int wp = activeWebPort > 0 ? activeWebPort : 8080;
-        if (activeBindIp != null && !"0.0.0.0".equals(activeBindIp) && !"127.0.0.1".equals(activeBindIp) && !"::".equals(activeBindIp)) {
+        if ("127.0.0.1".equals(activeBindIp) || "localhost".equalsIgnoreCase(activeBindIp) || "::1".equals(activeBindIp)) {
+            return null;
+        }
+        if (activeBindIp != null && !"0.0.0.0".equals(activeBindIp) && !"::".equals(activeBindIp)) {
             return "http://" + activeBindIp + ":" + wp;
         }
         List<String> lan = Main.detectLanIpv4();

@@ -241,10 +241,14 @@ final class Workflow {
         }
 
         List<String> lowStockAlerts = new ArrayList<>();
+        Set<Long> seenMedIds = new HashSet<>();
         for (JsonElement el : itemsArray) {
             if (!el.isJsonObject()) throw Input.invalid("items");
             Input itemIn = new Input((JsonObject) el);
             Long medId = itemIn.optionalId("medicineId");
+            if (medId != null && !seenMedIds.add(medId)) {
+                throw new Fault("VALIDATION_ERROR", "Thuốc bị trùng dòng trong cùng một đơn. Vui lòng gộp số lượng vào 1 dòng duy nhất.");
+            }
             int qty = itemIn.integer("quantity", 1, 1000);
             String dosage = itemIn.text("dosage", 250);
             String medName;
@@ -481,13 +485,17 @@ final class Workflow {
         var visit = found(one(c, "SELECT id, examination_content, diagnosis FROM visits WHERE queue_ticket_id=? FOR UPDATE", ticket));
         long visitId = num(visit, "id");
         if (action.equals("VISIT_SAVE")) {
+            LocalDate followUp = in.optionalDate("followUpDate");
+            if (followUp != null && followUp.isBefore(LocalDate.now(Input.ZONE))) {
+                throw new Fault("VALIDATION_ERROR", "Ngày hẹn tái khám không thể nằm trong quá khứ.");
+            }
             update(c, """
                 UPDATE visits SET examination_content=?, diagnosis=?, icd_code=?, follow_up_date=?, notes=?
                 WHERE id=?""",
                 in.optional("content", 2000),
                 in.optional("diagnosis", 500),
                 in.optional("icdCode", 20),
-                in.optionalDate("followUpDate"),
+                followUp,
                 in.optional("notes", 2000),
                 visitId);
             return visitId;

@@ -100,13 +100,14 @@ final class WebGateway implements AutoCloseable {
             }
             List<String> currentIps = Main.detectLanIpv4();
             if (currentIps.isEmpty()) currentIps = lanIps;
-            List<String> lanUrls = currentIps.stream().map(ip -> "http://" + ip + ":" + listenPort).toList();
+            List<String> lanUrls = ServerMonitor.reachableLanUrls(listenHost, listenPort, currentIps);
+            String localUrl = ServerMonitor.reachableLocalUrl(listenHost, listenPort);
             Map<String, Object> info = new LinkedHashMap<>();
             info.put("mode", mode);
             info.put("listenHost", listenHost);
             info.put("webPort", listenPort);
             info.put("tcpEndpoint", tcpHost + ":" + tcpPort);
-            info.put("localUrl", "http://127.0.0.1:" + listenPort);
+            info.put("localUrl", localUrl);
             info.put("lanUrls", lanUrls);
             info.put("activeSessions", sessions.size());
             json(exchange, 200, info);

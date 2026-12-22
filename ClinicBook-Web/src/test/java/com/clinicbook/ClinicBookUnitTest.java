@@ -169,4 +169,20 @@ class ClinicBookUnitTest {
         assertEquals("192.168.101.102", ServerRuntime.extractBindIp("  192.168.101.102  "));
         assertEquals("0.0.0.0", ServerRuntime.extractBindIp("   "));
     }
+
+    @Test
+    void serverMonitorResolvesReachableUrlsByBindIp() {
+        List<String> detected = List.of("192.168.1.8", "100.76.186.23");
+        // 0.0.0.0 -> localhost + all detected LAN URLs
+        assertEquals("http://localhost:8080", ServerMonitor.reachableLocalUrl("0.0.0.0", 8080));
+        assertEquals(List.of("http://192.168.1.8:8080", "http://100.76.186.23:8080"),
+            ServerMonitor.reachableLanUrls("0.0.0.0", 8080, detected));
+        // 127.0.0.1 -> local only, ZERO LAN URLs!
+        assertEquals("http://127.0.0.1:8080", ServerMonitor.reachableLocalUrl("127.0.0.1", 8080));
+        assertTrue(ServerMonitor.reachableLanUrls("127.0.0.1", 8080, detected).isEmpty());
+        // Specific LAN IP -> ONLY that exact IP, no localhost!
+        assertNull(ServerMonitor.reachableLocalUrl("192.168.1.8", 9090));
+        assertEquals(List.of("http://192.168.1.8:9090"),
+            ServerMonitor.reachableLanUrls("192.168.1.8", 9090, detected));
+    }
 }

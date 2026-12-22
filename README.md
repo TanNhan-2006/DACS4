@@ -35,7 +35,7 @@ Dự án đã cài sẵn **4 cấu hình chạy 1-click** trong thư mục [`.id
 | **🖥️ SERVER (Khuyên dùng)** | **`▶ ClinicBook Main`** (`all`) | Bật **Cửa sổ Giao diện Server Console** (chọn/gõ IP mạng thật, chỉnh Port TCP `5000` & Port Web `8080`, bấm Khởi Động / Dừng / Mở Trình Duyệt) | **KHÔNG cần chạy code!** Chỉ mở Chrome hoặc điện thoại gõ link **`http://<IP-Máy-1>:8080`** |
 | **🖥️ SERVER riêng (2 máy Java)** | **`▶ ClinicBook TCP Server (2-Machine Mode)`** (`tcp`) | Chỉ bật **TCP Socket Server `:5000`** + Cửa sổ Server Console trên Máy 1 *(tắt cổng Web trên Máy 1)* | Chạy nút Web Client Gateway bên dưới trên Máy 2 |
 | **🌐 WEB CLIENT riêng (2 máy Java)** | **`▶ ClinicBook Web Gateway (Client Mode)`** (`web`) | Mở cửa sổ **`ClinicBook Client Gateway`** trên Máy 2 có ô **nhập IP Máy 1** → bấm **`▶ Kết Nối & Chạy Client`** | Mở trình duyệt **`http://localhost:8080`** trên Máy 2 |
-| **🧪 KIỂM THỬ** | **`▶ ClinicBook Unit Tests`** | Chạy bộ **9 ca kiểm thử đơn vị JUnit 5** ngay trong IntelliJ | — |
+| **🧪 KIỂM THỬ** | **`▶ ClinicBook Unit Tests`** | Chạy bộ **10 ca kiểm thử đơn vị JUnit 5** ngay trong IntelliJ | — |
 
 ### Cách 1 (Khuyên dùng) — Máy 1 chạy Server, Máy 2 CHỈ nhập link Web
 1. **Trên Máy 1 (Máy Chủ):**
@@ -174,7 +174,7 @@ ClinicBook-Web-20261221T084004Z-1-001/
 
 | Tệp mã nguồn | Nhóm chức năng chính |
 | :--- | :--- |
-| [`ClinicBookUnitTest.java`](ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java) | 9 ca kiểm thử JUnit 5: validate `Input`, giao thức `Wire`, kiểm chứng chống bịa đặt `OpenAiIntake`, chia slot & phát hiện `PATIENT_CONFLICT` trong `Booking`, `BCrypt`, ưu tiên provider & che khóa `AiAssistant`, tri thức nội bộ AI, thống kê/lưu lượng/tạm dừng `ServerMonitor`, và chuẩn hóa IP lắng nghe `ServerRuntime`. |
+| [`ClinicBookUnitTest.java`](ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java) | 10 ca kiểm thử JUnit 5: validate `Input`, giao thức `Wire`, kiểm chứng chống bịa đặt `OpenAiIntake`, chia slot & phát hiện `PATIENT_CONFLICT` trong `Booking`, `BCrypt`, ưu tiên provider & che khóa `AiAssistant`, tri thức nội bộ AI, thống kê/lưu lượng/tạm dừng `ServerMonitor`, chuẩn hóa IP lắng nghe `ServerRuntime`, và suy luận link LAN/Local theo `bindIp`. |
 | [`clinicbook_db.sql`](clinicbook_db.sql) | Bản xuất chuẩn đầy đủ 25 bảng + 5 Views + dữ liệu demo sạch (đã ẩn khóa API bí mật), dùng để Import 1 bước qua **XAMPP phpMyAdmin**. |
 | [`ClinicBook-Web/database/01..11`](ClinicBook-Web/database/) | 11 file migration theo lịch sử phát triển (khởi tạo schema `01`, dữ liệu mẫu `02`, khóa & nâng cấp `03..10`, sửa logic khám hộ người thân `11_fix_clinical_logic.sql`). |
 

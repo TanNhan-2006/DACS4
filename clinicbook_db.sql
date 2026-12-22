@@ -3,7 +3,7 @@
 -- https://www.phpmyadmin.net/
 --
 -- Máy chủ: 127.0.0.1
--- Thời gian đã tạo: Th12 22, 2026 lúc 07:52 PM
+-- Thời gian đã tạo: Th12 22, 2026 lúc 09:40 PM
 -- Phiên bản máy phục vụ: 10.4.32-MariaDB
 -- Phiên bản PHP: 8.2.12
 
@@ -89,7 +89,8 @@ INSERT INTO `appointments` (`id`, `code`, `patient_id`, `relative_id`, `doctor_i
 (18, 'WL-C67D1EE539', 2, NULL, 1, 1, 1, '2026-12-23', '08:15:00', '08:30:00', 'Bệnh nhân bỏ về trước khi khám', 'CANCELLED', 3, 2, '2026-12-23 00:19:46', '2026-12-23 00:19:46'),
 (23, 'LH-E64883F367', 1, NULL, 1, 1, 1, '2026-12-27', '10:00:00', '10:30:00', 'Admin đổi sang 10:00', 'CANCELLED', 3, 8, '2026-12-23 01:45:20', '2026-12-23 01:45:29'),
 (24, 'WL-530E34B530', 1, NULL, 1, 1, 1, '2026-12-23', '08:15:00', '08:30:00', 'Vòng khám đầy đủ thực tế v4', 'COMPLETED', 5, 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29'),
-(25, 'WL-B7C2E094C9', 2, NULL, 1, 1, 1, '2026-12-23', '08:30:00', '08:45:00', 'Bệnh nhân bỏ về trước khi khám', 'CANCELLED', 3, 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29');
+(25, 'WL-B7C2E094C9', 2, NULL, 1, 1, 1, '2026-12-23', '08:30:00', '08:45:00', 'Bệnh nhân bỏ về trước khi khám', 'CANCELLED', 3, 2, '2026-12-23 01:45:29', '2026-12-23 01:45:29'),
+(26, 'LH-F3740A3C74', 6, NULL, 3, 3, 3, '2026-12-23', '08:00:00', '08:30:00', 'Nổi mụn', 'PENDING', 0, 15, '2026-12-23 03:07:30', '2026-12-23 03:07:30');
 
 -- --------------------------------------------------------
 
@@ -187,7 +188,8 @@ INSERT INTO `appointment_logs` (`id`, `appointment_id`, `actor_user_id`, `action
 (81, 25, 1, 'CANCELLED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"CANCELLED\"}', '2026-12-23 01:45:29'),
 (82, 24, 4, 'CHECKED_IN', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"CHECKED_IN\"}', '2026-12-23 01:45:29'),
 (83, 24, 4, 'VISIT_STARTED', '{\"status\":\"CHECKED_IN\"}', '{\"status\":\"IN_PROGRESS\"}', '2026-12-23 01:45:29'),
-(84, 24, 4, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-23 01:45:29');
+(84, 24, 4, 'VISIT_COMPLETED', '{\"status\":\"IN_PROGRESS\"}', '{\"status\":\"COMPLETED\"}', '2026-12-23 01:45:29'),
+(85, 26, 15, 'CREATED', NULL, '{\"doctorId\": 3, \"specialtyId\": 3, \"roomId\": 3, \"appointmentDate\": \"2026-12-23\", \"startTime\": \"08:00:00\", \"endTime\": \"08:30:00\", \"status\": \"PENDING\"}', '2026-12-23 03:07:30');
 
 -- --------------------------------------------------------
 
@@ -405,7 +407,16 @@ INSERT INTO `audit_logs` (`id`, `actor_user_id`, `action`, `entity_type`, `entit
 (205, 4, 'VISIT_COMPLETE', 'VISIT', 10, 'd8115546-a3cd-4165-9e4f-913213e3ce24', NULL, '2026-12-23 01:45:29'),
 (206, 4, 'PRESCRIPTION_SAVE', 'PRESCRIPTION', 11, '911c98f9-32be-4545-a216-3eb642dac76a', NULL, '2026-12-23 01:45:29'),
 (207, 2, 'INVOICE_PAY', 'INVOICE', 9, 'e9eaa707-e3f3-40eb-b18b-86ea9b6c68af', NULL, '2026-12-23 01:45:29'),
-(208, 8, 'REVIEW_CREATE', 'REVIEW', 5, '91bcfc04-e194-433c-a20e-558af3071bd1', NULL, '2026-12-23 01:45:29');
+(208, 8, 'REVIEW_CREATE', 'REVIEW', 5, '91bcfc04-e194-433c-a20e-558af3071bd1', NULL, '2026-12-23 01:45:29'),
+(209, 15, 'APPOINTMENT_CREATE', 'APPOINTMENT', 26, '0ed0332e-e568-42f1-a606-ba75fd8bd8b8', NULL, '2026-12-23 03:07:30'),
+(210, 8, 'RELATIVE_SAVE', 'RELATIVE', 11, '0ef6652f-b370-4b71-847b-80ded5ae1159', NULL, '2026-12-23 03:37:42'),
+(211, 8, 'APPOINTMENT_CREATE', 'APPOINTMENT', 27, 'cfe4848d-cdb7-45bd-b6c9-a4f56534fe83', NULL, '2026-12-23 03:37:43'),
+(212, 2, 'QUEUE_CHECK_IN', 'QUEUE', 17, '1c07a6c6-6199-483b-a125-796ec72676b9', NULL, '2026-12-23 03:37:43'),
+(213, 4, 'QUEUE_CALL', 'QUEUE', 17, 'f12bac2b-81c1-4985-b28d-606967612d17', NULL, '2026-12-23 03:37:43'),
+(214, 4, 'VISIT_START', 'VISIT', 11, 'bc9cf3aa-acbc-4823-a350-f7d014cec9ae', NULL, '2026-12-23 03:37:43'),
+(215, 4, 'VISIT_SAVE', 'VISIT', 11, '776bd0d4-1891-436f-b05c-8fc0330cef88', NULL, '2026-12-23 03:37:43'),
+(216, 4, 'VISIT_COMPLETE', 'VISIT', 11, 'efb9bcc5-1ea1-42e4-8fb2-f1c45d7e7f18', NULL, '2026-12-23 03:37:43'),
+(217, 8, 'RELATIVE_DELETE', 'RELATIVE', 11, '6c698049-3f61-4ae0-b223-30142534bceb', NULL, '2026-12-23 03:37:43');
 
 -- --------------------------------------------------------
 
@@ -952,7 +963,24 @@ INSERT INTO `notifications` (`id`, `user_id`, `event_type`, `title`, `message`, 
 (210, 8, 'VISIT_COMPLETED', 'Đơn thuốc điện tử đã sẵn sàng', 'Bác sĩ đã kê đơn thuốc cho lượt khám của bạn. Bạn có thể xem và in trong mục Lượt khám.', '{}', 0, NULL, '2026-12-23 01:45:29'),
 (211, 8, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-3225369C2B', 'Thanh toán 382.000đ thành công.', '{}', 0, NULL, '2026-12-23 01:45:29'),
 (212, 4, 'INVOICE_PAID', 'Đã thanh toán hóa đơn HD-3225369C2B', 'Thanh toán 382.000đ thành công.', '{}', 0, NULL, '2026-12-23 01:45:29'),
-(213, 4, 'REVIEW_CREATED', 'Đánh giá mới (5★)', 'Quy trình khám rất logic và nhanh chóng!', '{}', 0, NULL, '2026-12-23 01:45:29');
+(213, 4, 'REVIEW_CREATED', 'Đánh giá mới (5★)', 'Quy trình khám rất logic và nhanh chóng!', '{}', 0, NULL, '2026-12-23 01:45:29'),
+(214, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-F3740A3C74', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 03:07:30'),
+(215, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-F3740A3C74', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 03:07:30'),
+(216, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-F3740A3C74', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 03:07:30'),
+(217, 6, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-F3740A3C74', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:00.', '{}', 0, NULL, '2026-12-23 03:07:30'),
+(218, 1, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7DF4831842', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(219, 2, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7DF4831842', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(220, 3, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7DF4831842', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(221, 4, 'APPOINTMENT_CREATED', 'Lịch khám mới LH-7DF4831842', 'Có lịch đặt khám ngày 2026-12-23 lúc 08:30.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(222, 8, 'PATIENT_CHECKED_IN', 'Đã Check-in · Số thứ tự #10', 'Bạn đã được cấp số thứ tự #10. Vui lòng chờ gọi tên tại sảnh.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(223, 4, 'PATIENT_CHECKED_IN', 'Đã Check-in · Số thứ tự #10', 'Bạn đã được cấp số thứ tự #10. Vui lòng chờ gọi tên tại sảnh.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(224, 8, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #10', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(225, 4, 'QUEUE_UPDATED', 'Mời vào phòng khám – Số #10', 'Đến lượt khám của bạn! Vui lòng di chuyển vào phòng khám ngay.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(226, 8, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(227, 4, 'VISIT_COMPLETED', 'Lượt khám đã hoàn thành', 'Bác sĩ đã hoàn tất lượt khám. Bạn có thể xem chẩn đoán, đơn thuốc, thanh toán hóa đơn và gửi đánh giá.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(228, 1, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #11. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(229, 2, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #11. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 03:37:43'),
+(230, 3, 'INVOICE_UPDATED', 'Có hóa đơn mới cần thu phí', 'Bác sĩ vừa hoàn thành lượt khám #11. Hóa đơn viện phí đã sẵn sàng tại quầy thu ngân.', '{}', 0, NULL, '2026-12-23 03:37:43');
 
 -- --------------------------------------------------------
 
@@ -1116,7 +1144,7 @@ INSERT INTO `queue_counters` (`room_id`, `queue_date`, `last_number`, `created_a
 (1, '2026-12-20', 1, '2026-12-20 07:55:00', '2026-12-20 07:55:00'),
 (1, '2026-12-21', 2, '2026-12-21 19:24:32', '2026-12-21 19:24:32'),
 (1, '2026-12-22', 1, '2026-12-22 23:41:47', '2026-12-22 23:41:47'),
-(1, '2026-12-23', 9, '2026-12-23 00:19:46', '2026-12-23 01:45:29'),
+(1, '2026-12-23', 10, '2026-12-23 00:19:46', '2026-12-23 03:37:43'),
 (2, '2026-12-20', 1, '2026-12-20 08:20:00', '2026-12-20 08:20:00'),
 (4, '2026-12-21', 3, '2026-12-21 20:21:35', '2026-12-21 20:30:32'),
 (4, '2026-12-23', 1, '2026-12-23 00:26:33', '2026-12-23 00:26:33');
@@ -1653,13 +1681,13 @@ ALTER TABLE `appointments`
 -- AUTO_INCREMENT cho bảng `appointment_logs`
 --
 ALTER TABLE `appointment_logs`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=85;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=90;
 
 --
 -- AUTO_INCREMENT cho bảng `audit_logs`
 --
 ALTER TABLE `audit_logs`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=209;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=218;
 
 --
 -- AUTO_INCREMENT cho bảng `doctors`
@@ -1683,7 +1711,7 @@ ALTER TABLE `doctor_schedules`
 -- AUTO_INCREMENT cho bảng `invoices`
 --
 ALTER TABLE `invoices`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=10;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
 
 --
 -- AUTO_INCREMENT cho bảng `lab_orders`
@@ -1713,7 +1741,7 @@ ALTER TABLE `medicines`
 -- AUTO_INCREMENT cho bảng `notifications`
 --
 ALTER TABLE `notifications`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=214;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=231;
 
 --
 -- AUTO_INCREMENT cho bảng `password_reset_requests`
@@ -1731,19 +1759,19 @@ ALTER TABLE `patients`
 -- AUTO_INCREMENT cho bảng `patient_relatives`
 --
 ALTER TABLE `patient_relatives`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=11;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
 
 --
 -- AUTO_INCREMENT cho bảng `prescriptions`
 --
 ALTER TABLE `prescriptions`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=12;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=13;
 
 --
 -- AUTO_INCREMENT cho bảng `prescription_items`
 --
 ALTER TABLE `prescription_items`
-  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=21;
+  MODIFY `id` bigint(20) NOT NULL AUTO_INCREMENT, AUTO_INCREMENT=22;
 
 --
 -- AUTO_INCREMENT cho bảng `queue_tickets`

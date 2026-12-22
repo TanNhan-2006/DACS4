@@ -218,7 +218,11 @@ final class TcpServer implements AutoCloseable {
                     case "PING" -> { enqueue(Wire.ok(id, null)); ok = true; resCode = "OK"; }
                     case "AUTH_LOGIN" -> {
                         if (user != null) throw ClinicService.state("Hãy đăng xuất trước khi đổi tài khoản.");
-                        user = service.login(input);
+                        var candidate = service.login(input);
+                        if (monitor != null && monitor.isPaused() && !ClinicService.ADMIN.equals(candidate.role())) {
+                            throw new Fault("SERVER_PAUSED", "Hệ thống đang tạm dừng bảo trì theo lệnh Quản trị viên. Vui lòng quay lại sau.");
+                        }
+                        user = candidate;
                         detail = "Đăng nhập: " + user.username() + " (" + user.role() + ")";
                         enqueue(Wire.ok(id, user));
                         ok = true; resCode = "OK";

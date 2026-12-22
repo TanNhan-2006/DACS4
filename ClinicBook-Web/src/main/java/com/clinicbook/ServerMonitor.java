@@ -180,6 +180,34 @@ final class ServerMonitor {
         return Map.of("ok", lastDbOk, "latencyMs", lastDbLatencyMs);
     }
 
+    static List<String> reachableLanUrls(String bindIp, int webPort, List<String> detectedLanIps) {
+        if (webPort <= 0) return List.of();
+        String b = ServerRuntime.extractBindIp(bindIp);
+        if ("127.0.0.1".equals(b) || "localhost".equalsIgnoreCase(b) || "::1".equals(b)) {
+            return List.of();
+        }
+        if ("0.0.0.0".equals(b) || "::".equals(b)) {
+            List<String> urls = new ArrayList<>();
+            for (String ip : detectedLanIps) urls.add("http://" + ip + ":" + webPort);
+            return urls;
+        }
+        return List.of("http://" + b + ":" + webPort);
+    }
+
+    static String reachableLocalUrl(String bindIp, int webPort) {
+        if (webPort <= 0) return null;
+        String b = ServerRuntime.extractBindIp(bindIp);
+        if ("0.0.0.0".equals(b) || "::".equals(b)) return "http://localhost:" + webPort;
+        if ("127.0.0.1".equals(b) || "localhost".equalsIgnoreCase(b) || "::1".equals(b)) return "http://127.0.0.1:" + webPort;
+        return null;
+    }
+
+    private String bindHost() {
+        if (tcpEndpoint == null || tcpEndpoint.isBlank()) return "0.0.0.0";
+        int idx = tcpEndpoint.lastIndexOf(':');
+        return idx > 0 ? tcpEndpoint.substring(0, idx) : tcpEndpoint;
+    }
+
     Map<String, Object> snapshot(TcpServer server, Database db, long selfPeerId, boolean forceDbPing) {
         var dbPing = pingDatabase(db, forceDbPing);
         List<Map<String, Object>> peerList = server == null ? List.of() : server.peerSnapshots(selfPeerId);
@@ -200,10 +228,9 @@ final class ServerMonitor {
             lastLanCheckMs = nowMs;
         }
         List<String> lanIps = cachedLanIps;
-        List<String> lanUrls = new ArrayList<>();
-        if (webPort > 0) {
-            for (String ip : lanIps) lanUrls.add("http://" + ip + ":" + webPort);
-        }
+        String bHost = bindHost();
+        List<String> lanUrls = reachableLanUrls(bHost, webPort, lanIps);
+        String localUrl = reachableLocalUrl(bHost, webPort);
 
         List<Map<String, Object>> logMaps = new ArrayList<>();
         for (LogEntry e : recentLogs(120)) {
@@ -229,7 +256,7 @@ final class ServerMonitor {
         out.put("uptimeSeconds", uptimeSec);
         out.put("tcpEndpoint", tcpEndpoint);
         out.put("webPort", webPort);
-        out.put("localUrl", webPort > 0 ? "http://localhost:" + webPort : null);
+        out.put("localUrl", localUrl);
         out.put("lanIps", lanIps);
         out.put("lanUrls", lanUrls);
         out.put("dbOk", dbPing.get("ok"));

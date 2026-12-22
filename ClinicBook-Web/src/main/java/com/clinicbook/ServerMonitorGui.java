@@ -36,11 +36,14 @@ final class ServerMonitorGui extends JFrame {
 
     // Top Network Config Strip (like reference screenshot: IP Lắng nghe + Port + Start + Stop + Open Browser)
     private final JComboBox<String> ipCombo;
+    private final JButton refreshIpBtn = makeButton("Quét IP", BG_SURFACE);
     private final JSpinner tcpPortSpinner;
     private final JSpinner webPortSpinner;
     private final JButton startBtn = makeButton("Khởi Động Server", EMERALD_DARK);
     private final JButton stopBtn = makeButton("Dừng Server", new Color(0x99, 0x1B, 0x1B));
     private final JButton openWebBtn = makeButton("Mở Trình Duyệt", BLUE);
+    private final JButton openTvBtn = makeButton("Bảng chờ TV", BG_SURFACE);
+    private final JButton copyLanBtn = makeButton("Copy Link Máy 2", BG_SURFACE);
 
     private final JLabel networkLabel = new JLabel();
     private final JLabel kpiPeersVal = new JLabel("0 / 0");
@@ -278,12 +281,14 @@ final class ServerMonitorGui extends JFrame {
         webLbl.setForeground(TEXT_MAIN);
         webLbl.setFont(new Font("Segoe UI", Font.BOLD, 12));
 
+        refreshIpBtn.addActionListener(e -> reloadIpChoices(String.valueOf(ipCombo.getEditor().getItem())));
         startBtn.addActionListener(e -> handleStartServer());
         stopBtn.addActionListener(e -> handleStopServer());
         openWebBtn.addActionListener(e -> openBrowser(runtime.preferredBrowserUrl()));
 
         bar.add(ipLbl);
         bar.add(ipCombo);
+        bar.add(refreshIpBtn);
         bar.add(tcpLbl);
         bar.add(tcpPortSpinner);
         if (!"tcp".equals(runtime.mode())) {
@@ -311,15 +316,14 @@ final class ServerMonitorGui extends JFrame {
         JPanel btns = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 0));
         btns.setOpaque(false);
 
-        JButton openTvBtn = makeButton("Bảng chờ TV", BG_SURFACE);
         openTvBtn.addActionListener(e -> openBrowser(runtime.preferredBrowserUrl() + "/#tv-queue"));
-        JButton copyLanBtn = makeButton("Copy Link Máy 2", BG_SURFACE);
         copyLanBtn.addActionListener(e -> {
+            String c2 = runtime.preferredClient2Url();
             String target = "tcp".equals(runtime.mode())
                 ? (runtime.activeBindIp() + ":" + runtime.activeTcpPort())
-                : runtime.preferredClient2Url();
+                : (c2 != null ? c2 : runtime.preferredBrowserUrl());
             Toolkit.getDefaultToolkit().getSystemClipboard().setContents(new StringSelection(target), null);
-            JOptionPane.showMessageDialog(this, "Đã sao chép địa chỉ cho Máy 2: " + target, "Sao chép thành công", JOptionPane.INFORMATION_MESSAGE);
+            JOptionPane.showMessageDialog(this, "Đã sao chép địa chỉ: " + target, "Sao chép thành công", JOptionPane.INFORMATION_MESSAGE);
         });
         JButton pingDbBtn = makeButton("Ping MySQL", BG_SURFACE);
         pingDbBtn.addActionListener(e -> refreshNow(true));
@@ -358,7 +362,24 @@ final class ServerMonitorGui extends JFrame {
     private void handleStopServer() {
         if (!runtime.isRunning()) return;
         runtime.stop();
+        reloadIpChoices(String.valueOf(ipCombo.getEditor().getItem()));
         refreshNow(false);
+    }
+
+    private void reloadIpChoices(String preferredRaw) {
+        String cleanPref = ServerRuntime.extractBindIp(preferredRaw);
+        List<String> choices = new ArrayList<>();
+        choices.add("0.0.0.0 (Mọi card mạng - 2 Laptop / ĐT)");
+        for (String lan : Main.detectLanIpv4()) {
+            choices.add(lan + " (Mạng LAN / Wi-Fi)");
+        }
+        choices.add("127.0.0.1 (Chỉ máy cục bộ)");
+        String matched = choices.stream().filter(it -> it.startsWith(cleanPref + " ") || it.equals(cleanPref)).findFirst().orElse(cleanPref);
+        if (!choices.contains(matched) && !matched.isBlank()) choices.add(0, matched);
+        ipCombo.setModel(new DefaultComboBoxModel<>(choices.toArray(new String[0])));
+        ipCombo.setSelectedItem(matched);
+        Component ed = ipCombo.getEditor().getEditorComponent();
+        if (ed instanceof JTextField tf) tf.setCaretPosition(0);
     }
 
     private JPanel buildKpiRow() {
@@ -520,11 +541,14 @@ final class ServerMonitorGui extends JFrame {
 
         // Enable IP/Port editing ONLY when Server is stopped; disable while running (just like reference screenshot!)
         ipCombo.setEnabled(!isRun);
+        refreshIpBtn.setEnabled(!isRun);
         tcpPortSpinner.setEnabled(!isRun);
         webPortSpinner.setEnabled(!isRun && !"tcp".equals(runtime.mode()));
         startBtn.setEnabled(!isRun);
         stopBtn.setEnabled(isRun);
         openWebBtn.setEnabled(isRun && !"tcp".equals(runtime.mode()));
+        openTvBtn.setEnabled(isRun && !"tcp".equals(runtime.mode()));
+        copyLanBtn.setEnabled(isRun);
         pauseBtn.setEnabled(isRun);
         kickBtn.setEnabled(isRun);
 
@@ -562,9 +586,14 @@ final class ServerMonitorGui extends JFrame {
                 + "  •  Máy 2 nhập IP này vào Client để kết nối!");
             networkLabel.setForeground(EMERALD);
         } else {
-            networkLabel.setText("Link Máy 2 / Điện thoại: " + runtime.preferredClient2Url()
-                + "   •   TCP: " + runtime.activeBindIp() + ":" + runtime.activeTcpPort());
-            networkLabel.setForeground(EMERALD);
+            String c2 = runtime.preferredClient2Url();
+            if (c2 == null) {
+                networkLabel.setText("Chỉ máy cục bộ: " + runtime.preferredBrowserUrl() + "  •  Chọn 0.0.0.0 để Máy 2 truy cập");
+                networkLabel.setForeground(AMBER);
+            } else {
+                networkLabel.setText("Link Máy 2 / Điện thoại: " + c2 + "   •   TCP: " + runtime.activeBindIp() + ":" + runtime.activeTcpPort());
+                networkLabel.setForeground(EMERALD);
+            }
         }
 
         kpiPeersVal.setText(snap.get("activePeers") + " / " + snap.get("authenticatedPeers") + " user");

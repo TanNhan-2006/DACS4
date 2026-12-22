@@ -128,4 +128,4 @@ ClinicBook@Demo17
   - `Database.java` — HikariCP Connection Pool (MariaDB 10.4+ & MySQL 8.0+).
 - `ClinicBook-Web/src/main/resources/web/`: `index.html`, `styles.css` (Light + Dark), `app.js`, `screens.js`, `portal.js`, `chat.js`, `icons.js`.
 - `ClinicBook-Web/database/`: Bộ SQL `01` → `11_fix_clinical_logic.sql`.
-- `ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java`: Kiểm thử đơn vị JUnit 5 (9 test cases).
+- `ClinicBook-Web/src/test/java/com/clinicbook/ClinicBookUnitTest.java`: Kiểm thử đơn vị JUnit 5 (10 test cases).

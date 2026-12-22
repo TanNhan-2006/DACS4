@@ -261,7 +261,7 @@ export const screens = {
             longText('content', 'Nội dung khám lâm sàng', 2000),
             f('diagnosis', 'Chẩn đoán bệnh', 'text', { max: 500, wide: true }),
             f('icdCode', 'Mã ICD-10 (VD: J06.9)', 'text', { max: 20 }),
-            f('followUpDate', 'Ngày hẹn tái khám', 'date'),
+            f('followUpDate', 'Ngày hẹn tái khám', 'date', { min: today() }),
             longText('notes', 'Dặn dò & Ghi chú', 2000)
           ], {
             content: row.examination_content, diagnosis: row.diagnosis,
